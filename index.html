@@ -100,7 +100,7 @@ function previousSeedV4(){
  }
  return p
 }
-function previousSeedV5(){return previousSeedV4()}
+function previousSeedV5(){const p=seed();for(const session of Object.values(p)){if(session&&Array.isArray(session.ex)){session.ex=session.ex.map(row=>row.map((v,i)=>i===2?String(v).replace(/ \(\d+\.\d–\d+\.\d km\/h\)/g,''):v));}}return p}
 function addSpeedToPaces(value){
  return String(value).replace(/(\d{1,2})[’'](\d{2})[–-](\d{1,2})[’'](\d{2})\/km/g,(_,m1,s1,m2,s2)=>{
   const fast=(60/(Number(m1)+Number(s1)/60)).toFixed(1);
