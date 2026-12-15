@@ -260,7 +260,7 @@ async function cloudToken(){
  }
  return cloudSession.access_token;
 }
-try{cloudSession=JSON.parse(localStorage.getItem('hyrox-cloud-session')||sessionStorage.getItem('hyrox-cloud-session')||'null'))}catch{cloudSession=null}if(cloudSession&&!cloudSession.user?.id){cloudSession=null;localStorage.removeItem('hyrox-cloud-session')}if(cloudSession){localStorage.setItem('hyrox-cloud-session',JSON.stringify(cloudSession));sessionStorage.removeItem('hyrox-cloud-session')}cloudUI();
+try{cloudSession=JSON.parse(localStorage.getItem('hyrox-cloud-session')||sessionStorage.getItem('hyrox-cloud-session')||'null')}catch{cloudSession=null}if(cloudSession&&!cloudSession.user?.id){cloudSession=null;localStorage.removeItem('hyrox-cloud-session')}if(cloudSession){localStorage.setItem('hyrox-cloud-session',JSON.stringify(cloudSession));sessionStorage.removeItem('hyrox-cloud-session')}cloudUI();
 function cloudCredentials(){return {email:document.getElementById('cloud-email').value.trim(),password:document.getElementById('cloud-password').value}}
 function cloudSetSession(data){cloudSession={...data,expires_at:Math.floor(Date.now()/1000)+data.expires_in};localStorage.setItem('hyrox-cloud-session',JSON.stringify(cloudSession));document.getElementById('cloud-password').value='';cloudUI();cloudInitialSync()}
 document.getElementById('cloud-signin').onclick=async()=>{
