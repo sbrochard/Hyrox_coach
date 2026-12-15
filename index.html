@@ -741,4 +741,50 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
   catch(e){if(e.name!=='AbortError')el('story-status').textContent='Partage indisponible : '+e.message}
  };
 })();
-</script></body></html>
+</script><style>
+#wake-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0 12px}
+#wake-controls label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}
+#wake-controls input{accent-color:#c8ff43;width:18px;height:18px}
+#wake-status{font-size:12px;color:#a9b5aa;text-align:center;margin:0 0 10px}
+</style>
+<script>
+/* Keep screen awake during workouts only. No changes to authentication or data. */
+(function(){
+ const screen=document.getElementById('workout-screen');
+ if(!screen)return;
+ const bar=document.createElement('div');bar.id='wake-controls';
+ bar.innerHTML='<label><input id="wake-enabled" type="checkbox" checked> ☀️ Garder l’écran allumé pendant la séance</label>';
+ const status=document.createElement('p');status.id='wake-status';status.setAttribute('role','status');
+ const controls=document.getElementById('workout-pause')?.parentElement;
+ if(!controls)return;
+ controls.insertAdjacentElement('afterend',bar);bar.insertAdjacentElement('afterend',status);
+ const checkbox=document.getElementById('wake-enabled');
+ let lock=null,requesting=false;
+ const supported='wakeLock' in navigator;
+ if(!supported){checkbox.disabled=true;status.textContent='Maintien de l’écran allumé non pris en charge sur cet appareil.'}
+ else status.textContent='L’écran restera actif tant que la séance est ouverte au premier plan.';
+ async function release(){
+  const old=lock;lock=null;
+  if(old){try{await old.release()}catch(e){}}
+ }
+ async function acquire(){
+  if(!supported||!checkbox.checked||document.visibilityState!=='visible'||screen.classList.contains('hide')||!window.hrTracking||lock||requesting)return;
+  requesting=true;
+  try{
+   const next=await navigator.wakeLock.request('screen');
+   if(!checkbox.checked||!window.hrTracking||screen.classList.contains('hide')||document.visibilityState!=='visible'){await next.release();return}
+   lock=next;status.textContent='☀️ Écran maintenu allumé pendant la séance.';
+   next.addEventListener('release',()=>{if(lock===next){lock=null;status.textContent='Maintien de l’écran interrompu (verrouillage ou système).'}})
+  }catch(e){status.textContent='Impossible de maintenir l’écran allumé : '+(e?.name==='NotAllowedError'?'autorisation refusée ou batterie faible.':'fonction indisponible.')}
+  finally{requesting=false}
+ }
+ checkbox.addEventListener('change',()=>{if(checkbox.checked)acquire();else{release();status.textContent='Maintien de l’écran désactivé.'}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')acquire();else release()});
+ document.getElementById('hr-start')?.addEventListener('click',()=>setTimeout(acquire,0));
+ document.getElementById('workout-close')?.addEventListener('click',release);
+ document.getElementById('workout-finish')?.addEventListener('click',()=>setTimeout(()=>{if(!window.hrTracking)release()},0));
+ document.getElementById('hr-stop')?.addEventListener('click',()=>setTimeout(()=>{if(!window.hrTracking)release()},0));
+ setInterval(()=>{if(!window.hrTracking||screen.classList.contains('hide')){if(lock)release()}else if(!lock)acquire()},4000);
+})();
+</script>
+</body></html>
