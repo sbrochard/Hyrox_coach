@@ -23,8 +23,15 @@
     data.expires_at=Math.floor(Date.now()/1000)+data.expires_in;
     localStorage.setItem('hyrox-cloud-session',JSON.stringify(data));
     document.getElementById('cloud-password').value='';
-    say('✓ Connexion réussie. Rechargement de l’application…');
-    location.reload();
+    say('✓ Connexion réussie. Compte connecté.');
+    const login=document.getElementById('cloud-login'),actions=document.getElementById('cloud-actions'),user=document.getElementById('cloud-user');
+    if(login)login.classList.add('hide');
+    if(actions)actions.classList.remove('hide');
+    if(user)user.textContent='Connecté : '+(data.user.email||email);
+    const syncStatus=document.getElementById('cloud-status');
+    if(syncStatus)syncStatus.textContent='✓ Connexion réussie. Reste sur cette page ; la synchronisation reprendra au prochain chargement.';
+    // Do not reload: reloading always resets the active tab to the home screen.
+    if(typeof window.cloudUI==='function'){try{window.cloudUI()}catch(e){console.warn(e)}}
    }catch(e){say('Connexion impossible : '+(e.name==='AbortError'?'Le serveur ne répond pas.':e.message))}
    finally{clearTimeout(timeout);btn.dataset.busy='0';btn.textContent='Se connecter'}
   });
