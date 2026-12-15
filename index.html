@@ -256,13 +256,13 @@ async function cloudToken(){
  if(Date.now()>=(cloudSession.expires_at||0)*1000-60000){
   const next=await cloudRequest('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:cloudSession.refresh_token});
   cloudSession={...next,expires_at:Math.floor(Date.now()/1000)+next.expires_in};
-  sessionStorage.setItem('hyrox-cloud-session',JSON.stringify(cloudSession));
+  localStorage.setItem('hyrox-cloud-session',JSON.stringify(cloudSession));
  }
  return cloudSession.access_token;
 }
-try{cloudSession=JSON.parse(sessionStorage.getItem('hyrox-cloud-session')||'null')}catch{}cloudUI();
+try{cloudSession=JSON.parse((localStorage.getItem('hyrox-cloud-session')||sessionStorage.getItem('hyrox-cloud-session')))||'null')}catch{}if(cloudSession){localStorage.setItem('hyrox-cloud-session',JSON.stringify(cloudSession));sessionStorage.removeItem('hyrox-cloud-session')}cloudUI();
 function cloudCredentials(){return {email:document.getElementById('cloud-email').value.trim(),password:document.getElementById('cloud-password').value}}
-function cloudSetSession(data){cloudSession={...data,expires_at:Math.floor(Date.now()/1000)+data.expires_in};sessionStorage.setItem('hyrox-cloud-session',JSON.stringify(cloudSession));document.getElementById('cloud-password').value='';cloudUI();cloudInitialSync()}
+function cloudSetSession(data){cloudSession={...data,expires_at:Math.floor(Date.now()/1000)+data.expires_in};localStorage.setItem('hyrox-cloud-session',JSON.stringify(cloudSession));document.getElementById('cloud-password').value='';cloudUI();cloudInitialSync()}
 document.getElementById('cloud-signin').onclick=async()=>{
  const {email,password}=cloudCredentials();if(!email||!password)return cloudStatus('Renseigne ton adresse e-mail et ton mot de passe.');
  try{const data=await cloudRequest('/auth/v1/token?grant_type=password','POST',{email,password});cloudSetSession(data);cloudStatus('Connexion réussie. Tes données locales sont conservées.')}catch(e){cloudStatus('Connexion impossible : '+e.message)}
@@ -330,7 +330,7 @@ window.addEventListener('focus',()=>cloudQueueSync());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cloudQueueSync()});
 if(cloudSession)cloudInitialSync();
 
-document.getElementById('cloud-logout').onclick=()=>{cloudSession=null;sessionStorage.removeItem('hyrox-cloud-session');cloudUI();cloudStatus('Déconnecté. Les données locales sont conservées.')};
+document.getElementById('cloud-logout').onclick=()=>{cloudSession=null;localStorage.removeItem('hyrox-cloud-session');sessionStorage.removeItem('hyrox-cloud-session');cloudUI();cloudStatus('Déconnecté. Les données locales sont conservées.')};
 document.getElementById('cloud-upload').onclick=async()=>{
  if(!confirm('Envoyer ton programme et tes résultats locaux vers ton compte Supabase ? Les données distantes des mêmes dates seront remplacées.'))return;
  try{
