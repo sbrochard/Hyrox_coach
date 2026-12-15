@@ -162,8 +162,8 @@ $('prev').onclick=()=>{selected=iso(add(week,-7));render()};$('next').onclick=()
 const CLOUD_URL='https://zbitoarvfiyrbgakcnwf.supabase.co';
 const CLOUD_KEY='sb_publishable_rvnevhwPk9xOtfyMQlL_8A_VncjU5GW';
 let cloudSession=null;
-async function cloudRequest(path,method='GET',body=null,token=null){
- const headers={'apikey':CLOUD_KEY,'Content-Type':'application/json'};
+async function cloudRequest(path,method='GET',body=null,token=null,extraHeaders={}){
+ const headers={'apikey':CLOUD_KEY,'Content-Type':'application/json',...extraHeaders};
  if(token)headers.Authorization='Bearer '+token;
  const response=await fetch(CLOUD_URL+path,{method,headers,body:body===null?undefined:JSON.stringify(body)});
  const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{data={message:raw}}
@@ -199,7 +199,7 @@ document.getElementById('cloud-upload').onclick=async()=>{
   const sessions=Object.entries(state.plan).map(([session_date,v])=>({user_id:uid,session_date,title:v.title||'Séance',category:v.type||'Training',notes:v.note||'',exercises:v.ex||[]}));
   const logs=Object.entries(state.logs).map(([session_date,v])=>({user_id:uid,session_date,details:v}));
   for(const [table,rows] of [['training_sessions',sessions],['training_logs',logs]]){
-   for(let i=0;i<rows.length;i+=100)await cloudRequest('/rest/v1/'+table+'?on_conflict=user_id,session_date','POST',rows.slice(i,i+100),token);
+   for(let i=0;i<rows.length;i+=100)await cloudRequest('/rest/v1/'+table+'?on_conflict=user_id,session_date','POST',rows.slice(i,i+100),token,{'Prefer':'resolution=merge-duplicates'});
   }
   cloudStatus('Sauvegarde terminée : '+sessions.length+' séances et '+logs.length+' bilans envoyés.');
  }catch(e){cloudStatus('Sauvegarde incomplète : '+e.message)}
