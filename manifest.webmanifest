@@ -1,0 +1,19 @@
+{
+  "name": "HYROX Coach",
+  "short_name": "HYROX Coach",
+  "description": "Programme HYROX, suivi des séances et progression",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d120f",
+  "theme_color": "#101510",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
