@@ -768,11 +768,11 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
   if(old){try{await old.release()}catch(e){}}
  }
  async function acquire(){
-  if(!supported||!checkbox.checked||document.visibilityState!=='visible'||screen.classList.contains('hide')||!window.hrTracking||lock||requesting)return;
+  if(!supported||!checkbox.checked||document.visibilityState!=='visible'||screen.classList.contains('hide')||!hrTracking||lock||requesting)return;
   requesting=true;
   try{
    const next=await navigator.wakeLock.request('screen');
-   if(!checkbox.checked||!window.hrTracking||screen.classList.contains('hide')||document.visibilityState!=='visible'){await next.release();return}
+   if(!checkbox.checked||!hrTracking||screen.classList.contains('hide')||document.visibilityState!=='visible'){await next.release();return}
    lock=next;status.textContent='☀️ Écran maintenu allumé pendant la séance.';
    next.addEventListener('release',()=>{if(lock===next){lock=null;status.textContent='Maintien de l’écran interrompu (verrouillage ou système).'}})
   }catch(e){status.textContent='Impossible de maintenir l’écran allumé : '+(e?.name==='NotAllowedError'?'autorisation refusée ou batterie faible.':'fonction indisponible.')}
@@ -782,9 +782,9 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')acquire();else release()});
  document.getElementById('hr-start')?.addEventListener('click',()=>setTimeout(acquire,0));
  document.getElementById('workout-close')?.addEventListener('click',release);
- document.getElementById('workout-finish')?.addEventListener('click',()=>setTimeout(()=>{if(!window.hrTracking)release()},0));
- document.getElementById('hr-stop')?.addEventListener('click',()=>setTimeout(()=>{if(!window.hrTracking)release()},0));
- setInterval(()=>{if(!window.hrTracking||screen.classList.contains('hide')){if(lock)release()}else if(!lock)acquire()},4000);
+ document.getElementById('workout-finish')?.addEventListener('click',()=>setTimeout(()=>{if(!hrTracking)release()},0));
+ document.getElementById('hr-stop')?.addEventListener('click',()=>setTimeout(()=>{if(!hrTracking)release()},0));
+ setInterval(()=>{if(!hrTracking||screen.classList.contains('hide')){if(lock)release()}else if(!lock)acquire()},4000);
 })();
 </script>
 </body></html>
