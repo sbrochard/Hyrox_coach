@@ -340,6 +340,13 @@ document.getElementById('cloud-reset').onclick=async()=>{
 
 let cloudSyncTimer=null,cloudSyncBusy=false,cloudApplying=false;
 const CLOUD_TRACK='hyrox-cloud-tracking-v1';
+// One-time cleanup of the user's temporary cardio test; preserve the planned workout.
+if(!localStorage.getItem('hyrox-cleanup-test-2026-12-15')){
+ delete state.logs['2026-12-15'];
+ localStorage.setItem(KEY,JSON.stringify(state));
+ localStorage.setItem('hyrox-cleanup-test-2026-12-15','1');
+}
+
 function cloudTracking(){try{return JSON.parse(localStorage.getItem(CLOUD_TRACK)||'{}')}catch{return {}}}
 function cloudTrackSave(t){localStorage.setItem(CLOUD_TRACK,JSON.stringify(t))}
 function cloudQueueSync(){if(!cloudSession||cloudApplying)return;clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>cloudAutoSync().catch(e=>cloudStatus('Synchronisation en attente : '+e.message)),1200)}
