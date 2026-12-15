@@ -20,6 +20,20 @@
 (function(){
  const ready=()=>{
   const btn=document.getElementById('cloud-signin'),status=document.getElementById('cloud-login-status')||document.getElementById('cloud-status');
+  const logout=document.getElementById('cloud-logout');
+  if(logout)logout.addEventListener('click',function(event){
+   event.preventDefault();event.stopImmediatePropagation();
+   localStorage.removeItem('hyrox-cloud-session');
+   sessionStorage.removeItem('hyrox-cloud-session');
+   const gate=document.getElementById('login-gate'),login=document.getElementById('cloud-login'),actions=document.getElementById('cloud-actions');
+   if(gate)gate.classList.remove('hide');
+   if(login)login.classList.remove('hide');
+   if(actions)actions.classList.add('hide');
+   const info=document.getElementById('cloud-connection-state');
+   if(info)info.textContent='Déconnecté. Connecte-toi pour synchroniser tes séances.';
+   // Reload after removing tokens so any stale in-memory session is also discarded.
+   location.reload();
+  },true);
   if(!btn)return;
   btn.addEventListener('click',async function(){
    if(btn.dataset.busy==='1')return;
