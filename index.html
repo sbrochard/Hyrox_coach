@@ -2015,7 +2015,7 @@ body:has(#wk-dialog[open]){overflow:hidden}
  const id=()=>cloudSession?.user?.id||'';
  const active=()=>id()&&id()===owner&&$('login-gate').classList.contains('hide');
  const autoKey=()=> 'mph-garmin-auto-v1-'+owner;
- const errors={missing_key:'Le secret Garmin est absent du projet Ma Prog Hybrid.',invalid_key:'Garmin refuse la clé ou le jeton. Vérifie la date d’expiration de la clé.',limit:'Limite Garmin atteinte. Réessaie dans quelques minutes.',session:'Session à actualiser. Rouvre Ma Prog Hybrid.',private:'Cette intégration est réservée au profil propriétaire.',token_failed:'Garmin n’a pas délivré de jeton. Vérifie la clé personnelle.',large:'Fichier trop volumineux.',unavailable:'Garmin indisponible. Réessaie après la synchronisation de la montre.'};
+ const errors={missing_key:'Le secret Garmin est absent du projet Ma Prog Hybrid.',invalid_key:'Garmin refuse la clé ou le jeton. Vérifie la date d’expiration de la clé.',limit:'Limite Garmin atteinte. Réessaie dans quelques minutes.',session:'Session à actualiser. Rouvre Ma Prog Hybrid.',private:'Cette intégration est réservée au profil propriétaire.',token_service:'Erreur serveur Garmin (5xx) pendant la création du jeton. Réessaie plus tard en gardant ta clé.',token_request:'Garmin a refusé la demande de jeton. Le format de la demande doit être vérifié.',token_failed:'La réponse de Garmin ne contient pas de jeton lisible. Garde ta clé.',large:'Fichier trop volumineux.',unavailable:'Garmin indisponible. Réessaie après la synchronisation de la montre.'};
  async function api(body){
   const turn=revision;
   if(!active()||cloudSyncBusy)throw Error('Synchronisation du journal en cours. Réessaie dans quelques secondes.');
