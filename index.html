@@ -417,7 +417,7 @@ function renderRunningMode(s,log){
  updateRunningSpeed();
 }
 $('run-terrain').addEventListener('change',()=>{localStorage.setItem('hyrox-running-terrain',$('run-terrain').value);if(state.logs[selected]){state.logs[selected].terrain=$('run-terrain').value;persist()}render()});
-function collect(){let log={completedBlocks:state.logs[selected]?.completedBlocks||[],hr:(hrTrackedDate===selected&&hrFinished)||state.logs[selected]?.hr||null,ex:[],duration:$('duration').value,distance:$('distance').value,terrain:$('run-terrain').value,fatigue:$('fatigue').value,overall:$('overall').value,complete:$('complete').checked,updated:new Date().toISOString()};document.querySelectorAll('[data-ex]').forEach(el=>{let i=Number(el.dataset.ex);log.ex[i]||={};log.ex[i][el.dataset.field]=el.type==='checkbox'?el.checked:el.value});return log}function report(){let s=session(selected),l=collect();const a=reviewSession(selected,l);return `Séance ${selected} — ${s.title}\n`+s.ex.map((e,i)=>{let x=l.ex[i]||{};return `${i+1}. ${e[0]} : prévu ${e[1]} ${e[2]}; réalisé ${x.reps||'non indiqué'}; charge/allure ${x.load||'non indiquée'}; RPE ${x.rpe||'?'}; ${x.comment||''}`}).join('\n')+`\nDurée : ${l.duration||'?'} min\nDistance : ${l.distance||'?'} km\nFatigue : ${l.fatigue||'?'} /10\nBilan : ${l.overall||'non indiqué'}`+(l.complete?'\n'+[a.checked?a.matched+' / '+a.checked+' cibles évaluées atteintes':'',...a.deltas,a.zones?'Temps estimés · '+a.zones.bins.map((n,i)=>'Z'+(i+1)+' '+hrClock(Math.round(n))).join(' · '):'',...a.tips].filter(Boolean).join('\n'):'')}function renderHistory(){let keys=Object.keys(state.logs).sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>{let l=state.logs[k];return `<div class="history-item"><span class="badge">${safe(k)}</span> — ${safe(session(k).title)}<br><span class="small">${l.complete?'✓ Terminée':'Brouillon'} · RPE/fatigue ${safe(l.fatigue||'—')} · ${safe(l.distance||'0')} km</span> <button class="btn" data-open="${k}">Voir</button></div>`}).join(''):'<div class="empty">Aucune séance enregistrée.</div>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selected=b.dataset.open;show('plan');render()});let finished=keys.filter(k=>state.logs[k].complete).length,km=keys.reduce((a,k)=>a+(Number(String(state.logs[k].distance||0).replace(',','.'))||0),0);$('indicators').innerHTML=`<div class="statgrid"><div class="stat"><b>${finished}</b><span>Séances validées</span></div><div class="stat"><b>${km.toFixed(1)}</b><span>Km consignés</span></div><div class="stat"><b>${keys.length}</b><span>Jours renseignés</span></div></div>`}
+function collect(){let log={...(state.logs[selected]?.raceResult?{raceResult:state.logs[selected].raceResult}:{}),completedBlocks:state.logs[selected]?.completedBlocks||[],hr:(hrTrackedDate===selected&&hrFinished)||state.logs[selected]?.hr||null,ex:[],duration:$('duration').value,distance:$('distance').value,terrain:$('run-terrain').value,fatigue:$('fatigue').value,overall:$('overall').value,complete:$('complete').checked,updated:new Date().toISOString()};document.querySelectorAll('[data-ex]').forEach(el=>{let i=Number(el.dataset.ex);log.ex[i]||={};log.ex[i][el.dataset.field]=el.type==='checkbox'?el.checked:el.value});return log}function report(){let s=session(selected),l=collect();const a=reviewSession(selected,l);return `Séance ${selected} — ${s.title}\n`+s.ex.map((e,i)=>{let x=l.ex[i]||{};return `${i+1}. ${e[0]} : prévu ${e[1]} ${e[2]}; réalisé ${x.reps||'non indiqué'}; charge/allure ${x.load||'non indiquée'}; RPE ${x.rpe||'?'}; ${x.comment||''}`}).join('\n')+`\nDurée : ${l.duration||'?'} min\nDistance : ${l.distance||'?'} km\nFatigue : ${l.fatigue||'?'} /10\nBilan : ${l.overall||'non indiqué'}`+(l.complete?'\n'+[a.checked?a.matched+' / '+a.checked+' cibles évaluées atteintes':'',...a.deltas,a.zones?'Temps estimés · '+a.zones.bins.map((n,i)=>'Z'+(i+1)+' '+hrClock(Math.round(n))).join(' · '):'',...a.tips].filter(Boolean).join('\n'):'')}function renderHistory(){let keys=Object.keys(state.logs).sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>{let l=state.logs[k];return `<div class="history-item"><span class="badge">${safe(k)}</span> — ${safe(session(k).title)}<br><span class="small">${l.complete?'✓ Terminée':'Brouillon'} · RPE/fatigue ${safe(l.fatigue||'—')} · ${safe(l.distance||'0')} km</span> <button class="btn" data-open="${k}">Voir</button></div>`}).join(''):'<div class="empty">Aucune séance enregistrée.</div>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selected=b.dataset.open;show('plan');render()});let finished=keys.filter(k=>state.logs[k].complete).length,km=keys.reduce((a,k)=>a+(Number(String(state.logs[k].distance||0).replace(',','.'))||0),0);$('indicators').innerHTML=`<div class="statgrid"><div class="stat"><b>${finished}</b><span>Séances validées</span></div><div class="stat"><b>${km.toFixed(1)}</b><span>Km consignés</span></div><div class="stat"><b>${keys.length}</b><span>Jours renseignés</span></div></div>`}
 function progressNum(v){const n=Number(String(v??'').replace(',','.'));return Number.isFinite(n)?n:NaN}
 function progressLoad(v){const t=String(v??'').toLowerCase().replace(',','.');const m=t.match(/(?:[2x×]\s*)?(\d+(?:\.\d+)?)\s*kg/);return m?Number(m[1]):NaN}
 function progressPace(v){const t=String(v??'');const m=t.match(/(\d{1,2}):(\d{2})\s*(?:min\/km|\/km)/i);return m?Number(m[1])*60+Number(m[2]):NaN}
@@ -1430,7 +1430,11 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
   return id?'mph-performance-v1-'+id:null;
  }
  let key=null,records=[],div='OPEN',station=0,edit=-1;
- function series(i,c){return records.filter(x=>x.div===c&&x.t[i]).sort((a,b)=>(a.date||'').localeCompare(b.date||''))}
+ function savedRaces(){
+  return Object.entries(state.logs).filter(([d,l])=>l?.complete&&l.raceResult&&valid({...l.raceResult,date:d})).map(([d,l])=>({...l.raceResult,date:d})).sort((a,b)=>b.date.localeCompare(a.date));
+ }
+ function sameRace(a,b){return a.div===b.div&&a.t.join()===b.t.join()&&(!a.date||!b.date||a.date===b.date)}
+ function series(i,c){const races=savedRaces();return races.concat(records.filter(r=>!races.some(x=>sameRace(x,r)))).filter(x=>x.div===c&&x.t[i]).sort((a,b)=>(a.date||'').localeCompare(b.date||''))}
  function best(i,c){const list=series(i,c);return list.length?Math.min(...list.map(x=>x.t[i])):null}
  function projection(parts,pace,transition,margin){
   const total=sum(parts)+8*pace+transition;
@@ -1456,7 +1460,7 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
    <div class="hp-grid">${names.map((n,i)=>'<label>'+n+'<small>'+units[i]+'</small><input type="text" id="hp-v'+i+'" placeholder="mm:ss" maxlength="5"></label>').join('')}</div>
    <div id="hp-msg" role="alert"></div><div class="hp-strip"><button class="btn primary">Enregistrer</button><button type="button" class="btn" id="hp-cancel">Annuler</button></div>
   </form>
-  <div id="hp-focus"></div><div id="hp-records"></div>
+  <div id="hp-races"></div><div id="hp-focus"></div><div id="hp-records"></div>
   <div class="hp-card"><label>Évolution du chrono<select id="hp-station">${names.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')}</select></label><div id="hp-graph"></div></div>
   <details><summary>Mes chronos enregistrés</summary><div id="hp-log"></div></details>
   <h3 style="margin-top:20px">Mes trois tests de préparation</h3><div id="hp-tests"></div>
@@ -1468,7 +1472,7 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
    <label>Marge de scénario<select id="hp-margin"><option value="5">± 5 %</option><option value="10" selected>± 10 %</option><option value="15">± 15 %</option></select></label>
    <div id="hp-result" aria-live="polite"></div><p>L’allure et les transitions sont des hypothèses modifiables. La marge s’applique au total, sans valeur statistique. Les conditions de course et le matériel peuvent changer le résultat.</p>
   </div>
-  <p>Les chronos ajoutés ici restent sur ce navigateur, séparés par compte. Les tests utilisent ton journal existant. Les simulations ne sont pas enregistrées.</p>`;
+  <p>Les courses du journal sont incluses dans les records. Les chronos saisis ici restent sur ce navigateur, séparés par compte. Les tests utilisent ton journal existant. Les simulations ne sont pas enregistrées.</p>`;
   $p('station').value=station;
   $p('station').onchange=e=>{station=Number(e.target.value);graph()};
   $p('add').onclick=()=>editor(-1);
@@ -1482,7 +1486,7 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
    e.preventDefault();const inputs=names.map((_,i)=>$p('v'+i).value.trim()),t=inputs.map(parse);
    if($p('bulk').value.trim()||!t.some(Boolean)||inputs.some((v,i)=>v&&!t[i])){$p('msg').textContent='Saisis au moins un temps positif, par exemple 4:27. Vérifie chaque champ renseigné.';return}
    const r={date:$p('date').value,div:category($p('div').value),t};
-   if(records.some((v,i)=>i!==edit&&r.date===v.date&&r.div===v.div&&r.t.join()===v.t.join())){$p('msg').textContent='Ce résultat figure déjà dans tes chronos.';return}const list=records.slice();if(edit<0)list.push(r);else list[edit]=r;
+   if(savedRaces().some(v=>sameRace(v,r))||records.some((v,i)=>i!==edit&&r.date===v.date&&r.div===v.div&&r.t.join()===v.t.join())){$p('msg').textContent='Ce résultat figure déjà dans tes chronos.';return}const list=records.slice();if(edit<0)list.push(r);else list[edit]=r;
    if(save(list)){div=r.div;station=t.findIndex(Boolean);paint();root.scrollIntoView()}
   };
   names.forEach((_,i)=>{$p('a'+i).value=series(i,'OPEN').at(-1)?.t[i]?clock(series(i,'OPEN').at(-1).t[i]):''});
@@ -1502,6 +1506,11 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
   $p('result').innerHTML='<p>Course '+clock(8*pace)+' · Ateliers '+clock(sum(parts))+' · Transitions '+clock(trans)+'</p><strong class="hp-total">'+clock(total)+'</strong><p>Fourchette · '+clock(lo)+' à '+clock(hi)+'</p>';
  }
  function summary(){
+  $p('races').innerHTML=savedRaces().filter(r=>r.div===div).map(r=>{
+   const runs=Array.isArray(r.runs)&&r.runs.length===8&&r.runs.every(n=>Number.isInteger(n)&&n>0)?r.runs:null;
+   const line=(name,value)=>'<p>'+name+' · '+clock(value)+'</p>';
+   return '<div class="hp-card"><small>JOURNAL · '+day(r.date)+'</small><strong>'+safe(session(r.date).title)+'</strong><div class="hp-total">'+clock(Number(r.total)||null)+'</div><p>'+(runs?'Course '+clock(sum(runs))+' · ':'')+'Ateliers '+clock(sum(r.t))+' · Roxzone '+clock(Number(r.roxzone)||null)+'</p><details><summary>Temps intermédiaires</summary>'+names.map((n,i)=>(runs?line('Course '+(i+1),runs[i]):'')+line(n,r.t[i])).join('')+'<p>'+safe(state.logs[r.date].overall)+'</p></details></div>';
+  }).join('');
   root.querySelectorAll('[data-div]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.div===div)));
   let gaps=[];
   const rows=names.map((name,i)=>{
