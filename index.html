@@ -1756,4 +1756,223 @@ var flexPlan;
  render();
 })();
 </script>
+<style>
+#dash #wk-open{display:flex;align-items:center;justify-content:space-between;text-align:left;background:#1f3025;border:1px solid #456044;color:#f5fff9;border-radius:16px;padding:15px;gap:12px;width:100%}
+#wk-open small{display:block;color:#b8cdbb;margin-top:5px;font-size:12px}
+#wk-open b{color:#c0fa53;font-size:21px}
+#wk-dialog{color:#f5faf7;background:#101815;border:1px solid #42544c;border-radius:21px;width:min(670px,calc(100% - 16px));max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:0;scrollbar-width:thin}
+#wk-dialog::backdrop{background:#030706d9}
+#wk-dialog .wk-head,#wk-dialog .wk-actions,#wk-dialog .wk-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#wk-dialog .wk-head{position:sticky;top:0;background:#101815;z-index:2;padding:12px 16px;border-bottom:1px solid #304136}
+#wk-dialog h2{margin:0;font-size:21px}
+#wk-dialog h3{margin:18px 0 9px}
+#wk-dialog .btn{min-height:44px}
+#wk-dialog button:disabled{opacity:.42}
+#wk-dialog .wk-body{padding:12px 16px 21px}
+#wk-dialog .wk-line{padding:9px 0;border-bottom:1px solid #2e3c36;font-size:13px;overflow-wrap:anywhere}
+#wk-dialog .wk-line b{flex:none}
+#wk-dialog .wk-line span{min-width:0}
+#wk-dialog .wk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0}
+#wk-dialog .wk-grid div{background:#203128;border-radius:12px;padding:12px 4px;text-align:center}
+#wk-dialog .wk-grid b{display:block;font-size:clamp(16px,4.6vw,22px);color:var(--lime)}
+#wk-dialog small{font-size:12px;color:#b3c9bc}
+#wk-dialog p{font-size:14px;line-height:1.55;margin:7px 0}
+#wk-dialog .wk-note{border-left:3px solid var(--lime);padding:10px 12px;background:#1b2b21;border-radius:9px;margin:14px 0}
+#wk-dialog .wk-story{width:100%;margin-top:16px}
+#wk-dialog .wk-actions{flex-wrap:wrap;margin:8px 0}
+#wk-dialog .wk-actions button{flex:1}
+#wk-png{display:block;max-height:58vh;max-width:100%;margin:12px auto;border-radius:14px}
+#wk-dialog .wk-date{font-size:14px;text-align:center}
+#wk-dialog .wk-ok{color:var(--lime)}
+#wk-dialog [hidden]{display:none!important}
+body:has(#wk-dialog[open]){overflow:hidden}
+</style>
+<dialog id="wk-dialog" aria-labelledby="wk-heading">
+ <div class="wk-head"><h2 id="wk-heading">Bilan de la semaine</h2><button class="btn" type="button" id="wk-close" aria-label="Fermer">✕</button></div>
+ <div class="wk-body">
+ <div class="wk-actions"><button style="flex:none" class="btn" id="wk-prev" aria-label="Semaine précédente">←</button><strong id="wk-range" class="wk-date"></strong><button style="flex:none" class="btn" id="wk-next" aria-label="Semaine suivante">→</button></div>
+ <div id="wk-report"></div>
+ <button class="btn primary wk-story" id="wk-preview">Créer ma story</button>
+ <div id="wk-export" hidden><canvas id="wk-png" width="1080" height="1920" role="img" aria-label="Récapitulatif sportif de la semaine"></canvas>
+ <small>La story exclut ton nom, tes commentaires, ta fatigue et ta fréquence cardiaque.</small>
+ <div class="wk-actions"><button id="wk-share" class="btn primary" disabled>Partager</button><button id="wk-save" class="btn" disabled>Enregistrer le PNG</button></div><p role="status" id="wk-status"></p></div>
+ </div>
+</dialog>
+<script>
+(()=>{
+ const id=x=>document.getElementById('wk-'+x),dlg=id('dialog'),today=()=>iso(new Date()),first=k=>iso(monday(date(k))),shift=(k,n)=>iso(add(date(k),n));
+ const asDate=(k,year=false)=>fmt(date(k),{day:'numeric',month:'short',...(year?{year:'numeric'}:{})});
+ const range=k=>asDate(k)+' – '+asDate(shift(k,6),true);
+ const sunday=k=>date(k).getDay()===0;
+ const latest=k=>sunday(k)?first(k):shift(first(k),-7);
+ const avg=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
+ const neat=x=>Number(x.toFixed(1)).toLocaleString('fr-FR');
+ const delta=(x,u='')=>Math.abs(x)<.05?'stable':(x>0?'+':'−')+neat(Math.abs(x))+u;
+ const norm=t=>String(t||'').trim().toLowerCase().replace(/\s+/g,' ');
+ const dateLabel=k=>fmt(date(k),{weekday:'short',day:'numeric'});
+ let cursor,report,blob,version=0;
+ function summarize(start,now){
+  const m={start,days:[],done:0,planned:0,missed:0,pending:0,km:0,seconds:0,distCount:0,timeCount:0,hr:[],fat:[],runs:[],lifts:new Map(),kinds:{Running:0,HYROX:0,Musculation:0,Autre:0}};
+  for(let n=0;n<7;n++){
+   const k=shift(start,n),s=session(k),l=state.logs[k],done=!!l?.complete&&k<=now;
+   const planned=!!s.ex?.length||(!/récup|repos|rest/i.test(s.type+' '+s.title)&&!!state.plan[k]);
+   if(!planned&&!done)continue;
+   const ongoing=hrTracking&&hrTrackedDate===k;
+   const status=done?'Validée':ongoing?'En cours':k>now?'À venir':k===now?'Aujourd’hui':l?'Incomplète':'Manquée';
+   m.days.push({k,title:s.title,status});m.planned++;
+   if(!done){if(k<now&&!ongoing)m.missed++;else m.pending++;continue}
+   m.done++;
+   const kind=/hyrox/i.test(s.type)?'HYROX':/running|course/i.test(s.type)?'Running':/body|musculation/i.test(s.type)?'Musculation':'Autre';
+   m.kinds[kind]++;
+   const dur=reviewDuration(l),dist=reviewNumber(l.distance),pulse=reviewNumber(l.hr?.avg),fat=reviewNumber(l.fatigue);
+   if(dur){m.seconds+=dur;m.timeCount++}
+   if(dist){m.km+=dist;m.distCount++}
+   if(pulse&&pulse>=25&&pulse<=240)m.hr.push(pulse);
+   if(fat&&fat<=10)m.fat.push(fat);
+   if(kind==='Running'&&dur&&dist)m.runs.push({k,title:s.title,terrain:l.terrain,dist,pace:dur/dist});
+   (s.ex||[]).forEach((e,i)=>{
+    const a=reviewScale(l.ex?.[i]?.load,reviewScale(e[2])?.kind,l.terrain);
+    if(!a?.qty||a.low!==a.high||!e[0])return;
+    const key=norm(e[0])+'|'+a.kind,old=m.lifts.get(key);
+    if(!old||old.kg<a.low)m.lifts.set(key,{name:e[0],kg:a.low,qty:a.qty});
+   });
+  }
+  return m;
+ }
+ function compare(m,p){
+  const plus=[],focus=[],advice=[],changes=[];
+  if(m.done&&m.done===m.planned)plus.push('Toutes les séances de la semaine sont validées.');
+  if(m.done&&p.done&&m.done>p.done)plus.push((m.done-p.done)+' séance(s) de plus que la semaine précédente.');
+  if(m.missed)focus.push('Vérifie les séances sans bilan complet avant de les reporter dans le planning.');
+  const used=new Set();
+  for(const r of m.runs){
+   const b=p.runs.find(x=>!used.has(x.k)&&norm(x.title)===norm(r.title)&&x.terrain===r.terrain&&Math.abs(x.dist-r.dist)<=r.dist*.1);
+   if(!b)continue;
+   used.add(b.k);
+   const diff=Math.round(r.pace)-Math.round(b.pace);
+   changes.push([r.title,reviewPace(b.pace)+' → '+reviewPace(r.pace),delta(diff,' s/km')]);
+   if(diff<0)plus.push(r.title+' · '+Math.abs(diff)+' s/km plus rapide sur une distance comparable.');
+   if(diff>0)focus.push(r.title+' · '+diff+' s/km de plus. Compare les conditions et ton ressenti avant de modifier ton allure.');
+  }
+  if(!changes.length)changes.push(['Running','Même séance et terrain, distance à ±10 %','Non comparable']);
+  let matched=0;
+  for(const [key,a] of m.lifts){
+   const b=p.lifts.get(key);if(!b)continue;
+   matched++;
+   const name=a.name+(a.qty>1?' (par charge × '+a.qty+')':''),diff=a.kg-b.kg;
+   changes.push([name,neat(b.kg)+' → '+neat(a.kg)+' kg',delta(diff,' kg')]);
+   if(diff>0)plus.push(name+' · '+delta(diff,' kg')+' sur la charge maximale saisie.');
+   if(diff<0)focus.push(name+' · charge plus légère. Vérifie si le nombre de répétitions ou la semaine allégée explique l’écart.');
+  }
+  if(!matched)changes.push(['Musculation','Même exercice et même nombre de charges','Non comparable']);
+  const fatigue=avg(m.fat),before=avg(p.fat);
+  if(fatigue!==null&&(fatigue>=8||(before!==null&&fatigue-before>=2)))advice.push('Ta fatigue déclarée est élevée ou en hausse. Fais le point avant la prochaine séance exigeante et allège-la si nécessaire.');
+  if(m.missed)advice.push('Utilise « Organiser mon planning » pour choisir un créneau compatible, sans cumuler les séances manquées.');
+  if(m.kinds.Running>m.runs.length)focus.push('Renseigne la durée et les kilomètres des sorties pour suivre ton allure.');
+  if(m.done&&m.kinds.Musculation&&!m.lifts.size)focus.push('Indique tes charges réalisées pour comparer les prochains exercices.');
+  if(!advice.length)advice.push(m.done?'Garde les repères du programme et note ton ressenti après chaque séance pour la prochaine comparaison.':'Commence par la prochaine séance prévue et valide ton bilan pour alimenter le suivi.');
+  return {plus,focus,changes,advice};
+ }
+ function render(){
+  const now=today(),m=summarize(cursor,now),p=summarize(shift(cursor,-7),now),c=compare(m,p);
+  report=m;blob=null;version++;id('export').hidden=true;id('preview').disabled=!m.done;
+  id('range').textContent=range(cursor);id('next').disabled=cursor>=first(now);
+  const metric=(v,name)=>'<div><b>'+safe(v)+'</b><small>'+name+'</small></div>';
+  const row=(name,info,value,green=false)=>'<div class="wk-line"><span>'+safe(name)+'<br><small>'+safe(info)+'</small></span><b class="'+(green?'wk-ok':'')+'">'+safe(value)+'</b></div>';
+  function indicator(name,cur,old,count,unit,precision=1){
+   const show=n=>n===null?'—':neat(+n.toFixed(precision))+unit;
+   return row(name,show(old)+' → '+show(cur)+' · '+count+' séance(s) renseignée(s)',cur===null||old===null?'—':delta(+(cur-old).toFixed(precision),unit));
+  }
+  const lines=arr=>arr.map(t=>'<p>'+safe(t)+'</p>').join('');
+  id('report').innerHTML='<small>'+(shift(cursor,6)>=now?'Semaine en cours · mise à jour après validation':'Semaine terminée')+'</small><div class="wk-grid">'+metric(m.done+'/'+m.planned,'Validées')+metric(m.timeCount?hrClock(m.seconds):'—','Durée')+metric(m.distCount?neat(m.km):'—','Km courus')+'</div>'+
+  '<small>'+m.missed+' manquée(s) ou incomplète(s) · '+m.pending+' en attente. Seules les séances validées alimentent les totaux.</small>'+
+  (m.days.length?m.days.map(x=>row(x.title,dateLabel(x.k),x.status,x.status==='Validée')).join(''):'<p>Aucune séance prévue cette semaine.</p>')+
+  '<h3>Évolution sur deux semaines</h3><small>'+range(p.start)+' → semaine sélectionnée</small>'+
+  indicator('Durée cumulée',m.timeCount?m.seconds/60:null,p.timeCount?p.seconds/60:null,m.timeCount,' min')+
+  indicator('Course à pied',m.distCount?m.km:null,p.distCount?p.km:null,m.distCount,' km')+
+  indicator('Fatigue moyenne',avg(m.fat),avg(p.fat),m.fat.length,'/10')+
+  indicator('FC moyenne des séances',avg(m.hr),avg(p.hr),m.hr.length,' bpm',0)+
+  '<small>Chaque séance renseignée a le même poids. La FC peut varier avec le type d’effort. Un tiret indique une donnée manquante.</small>'+
+  '<h3>Allures et charges</h3>'+c.changes.map(v=>row(...v)).join('')+
+  '<small>Allure globale des sorties comparables et charge maximale déclarée par exercice, indépendamment des répétitions.</small>'+
+  (c.plus.length?'<h3>Points forts</h3>'+lines(c.plus.slice(0,4)):m.done?'<h3>Activités réalisées</h3>'+lines(Object.entries(m.kinds).filter(x=>x[1]).map(([k,n])=>k+' · '+n)):'')+
+  (c.focus.length?'<h3>À surveiller</h3>'+lines(c.focus.slice(0,4)):'')+
+  '<div class="wk-note"><strong>Pour la semaine suivante</strong>'+lines(c.advice)+'</div>';
+  dlg.scrollTop=0;
+ }
+ function openWeek(k){cursor=first(k);render();if(!dlg.open)dlg.showModal()}
+ function card(){
+  const anchor=document.querySelector('#dash .weekline')?.closest('article');if(!anchor)return;
+  const now=today(),key=latest(now),m=summarize(key,now);
+  let b=id('open');if(!b){b=document.createElement('button');b.id='wk-open';anchor.after(b)}
+  b.innerHTML='<span><strong>'+(sunday(now)?'Mon bilan du dimanche':'Bilan de la semaine passée')+'</strong><small>'+range(key)+' · '+m.done+'/'+m.planned+' validées</small></span><b>→</b>';
+  b.onclick=()=>openWeek(key);
+ }
+ const quick=document.createElement('button');quick.type='button';quick.className='btn';quick.textContent='Bilan hebdomadaire';quick.style.cssText='width:100%;margin-bottom:14px';
+ $('page-progress').prepend(quick);quick.onclick=()=>openWeek(latest(today()));
+ const planBtn=quick.cloneNode(true);planBtn.textContent='Bilan de cette semaine';planBtn.onclick=()=>openWeek(selected);$('weekprogress').parentElement.after(planBtn);
+ id('prev').onclick=()=>openWeek(shift(cursor,-7));id('next').onclick=()=>openWeek(shift(cursor,7));id('close').onclick=()=>dlg.close();
+ dlg.addEventListener('close',()=>{version++;blob=null});
+ new MutationObserver(card).observe($('dash'),{childList:true});
+ new MutationObserver(()=>{if(!$('login-gate').classList.contains('hide')&&dlg.open)dlg.close()}).observe($('login-gate'),{attributes:true,attributeFilter:['class']});
+ card();
+ function drawWeek(c,m){
+  const g=c.getContext('2d'),green='#c0fa53',gray='#b3c5bc',white='#f6faf8';
+  const bg=g.createLinearGradient(0,0,1080,1920);bg.addColorStop(0,'#1c3529');bg.addColorStop(.52,'#0d1614');bg.addColorStop(1,'#12211d');
+  g.fillStyle=bg;g.fillRect(0,0,1080,1920);
+  function line(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
+  function write(txt,x,y,size,color=white,weight=700,max=928,align='left'){
+   g.font='bold '+size+'px Arial, "DejaVu Sans", sans-serif';g.textAlign=align;g.fillStyle=color;g.fillText(txt,x,y,max);
+  }
+  g.save();g.translate(1070,590);g.rotate(-.56);g.lineWidth=3;g.strokeStyle='#c0fa5328';
+  for(let n=0;n<14;n++){g.beginPath();g.ellipse(0,0,185+n*22,520+n*22,0,0,2*Math.PI);g.stroke()}g.restore();
+  g.save();g.transform(1,0,-.4,1,93,164);for(let n=0;n<3;n++)line(n*23,0,15,48,green);g.restore();
+  write('MA PROG HYBRID',175,203,36,white,850);
+  write('MA SEMAINE',72,360,104,white,900);
+  write(range(m.start).toUpperCase(),78,434,42,green,750);
+  write(String(m.done),65,789,320,green,900,450);write('SÉANCE'+(m.done>1?'S':'')+' VALIDÉE'+(m.done>1?'S':''),78,865,46,white,800);
+  const tags=['L','M','M','J','V','S','D'];
+  tags.forEach((v,i)=>{const x=78+i*134,done=m.days.some(d=>d.k===shift(m.start,i)&&d.status==='Validée');line(x,928,112,12,done?green:'#3c5148');write(v,x+56,995,34,done?green:gray,700,110,'center')});
+  line(76,1062,928,2,'#44594f');
+  const hours=Math.floor(m.seconds/3600),mins=Math.floor((m.seconds%3600)/60);
+  const duration=m.seconds<60?m.seconds+' s':hours?hours+' h '+String(mins).padStart(2,'0'):mins+' min';
+  write('DURÉE',78,1150,30,gray);write('KM COURUS',570,1150,30,gray);
+  write(m.timeCount?duration:'—',74,1260,82,white,850,450);write(m.distCount?neat(m.km):'—',565,1260,82,white,850,420);
+  line(76,1334,928,2,'#44594f');
+  Object.entries(m.kinds).filter(([,n])=>n).forEach(([name,n],i)=>{
+   const y=1420+80*i;write(name.toUpperCase(),78,y,34,white,750,340);
+   line(455,y-24,450,16,'#30453a');line(455,y-24,450*n/m.done,16,green);write(n,1000,y,40,green,800,85,'right');
+  });
+  line(76,1760,928,3,green);
+ }
+ id('preview').onclick=()=>{
+  const token=++version;
+  id('export').hidden=false;id('save').disabled=id('share').disabled=true;id('status').textContent='Préparation du PNG…';
+  try{
+   drawWeek(id('png'),report);
+   id('png').toBlob(b=>{
+    if(token!==version)return;
+    blob=b;id('save').disabled=!b;id('share').disabled=!b;
+    id('status').textContent=b?'PNG · 1 080 × 1 920':'Impossible de créer le PNG.';
+   },'image/png');
+  }catch{ id('status').textContent='Impossible de créer le visuel sur ce navigateur.' }
+  id('export').scrollIntoView({block:'nearest'});
+ };
+ const filename=()=> 'ma-prog-hybrid-semaine-'+cursor+'.png';
+ function download(){
+  if(!blob)return;
+  const a=document.createElement('a'),url=URL.createObjectURL(blob);
+  a.href=url;a.download=filename();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ id('save').onclick=download;
+ id('share').onclick=async()=>{
+  if(!blob)return;
+  try{
+   const files=[new File([blob],filename(),{type:'image/png'})];
+   if(navigator.share&&navigator.canShare?.({files})){await navigator.share({files,title:'Ma semaine · Ma Prog Hybrid'});return}
+   download();id('status').textContent='Partage direct indisponible. Ajoute le PNG téléchargé à ta story Instagram.';
+  }catch(e){if(e.name!=='AbortError')id('status').textContent='Utilise « Enregistrer le PNG » pour ajouter l’image à ta story.'}
+ };
+})();
+</script>
 </body></html>
