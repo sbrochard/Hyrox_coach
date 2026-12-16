@@ -1152,7 +1152,7 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
    <h2>${rest?'Récupération':safe(s.title)}</h2><p>${safe(s.note)}</p>
    ${rest&&next?'<div class="next-up"><span class="cap">Prochaine séance · '+short(next)+'</span><strong>'+safe(session(next).title)+'</strong></div>':!rest?'<div class="blocks">'+list+'</div>':''}
    <div class="actions">${hrTracking?button(hrTrackedDate,'Reprendre la séance',true):rest?button(next||k,next?'Voir la prochaine séance →':'Voir le planning →',true):button(k,complete?'Consulter mon bilan →':'Préparer ma séance →',true)}</div>
-   </article><article class="race"><div class="line"><div><div class="cap">Objectif · 30 mai 2027</div><h3>Agora Race PRO</h3></div><strong>${tag}</strong></div>
+   </article><article id="mph-morning" hidden aria-live="polite"></article><article class="race"><div class="line"><div><div class="cap">Objectif · 30 mai 2027</div><h3>Agora Race PRO</h3></div><strong>${tag}</strong></div>
    <div class="track"><div style="width:${Math.min(100,Math.max(0,(161-left)/161*100))}%"></div></div><span class="quiet">${phase}</span></article></div>
    <div><article><div class="line"><h3>Ma semaine</h3><button class="link" data-go="${k}">Planning →</button></div>
    <div class="weekline">${wk.map(x=>dayButton(x,true)).join('')}</div>
@@ -1255,4 +1255,131 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
 #mph-review .mr-zone i{display:block;height:8px}
 #mr-edit{width:100%;margin-top:14px}
 </style>
+<style>
+#dash #mph-morning{border:1px solid #435346;background:#15231c;border-radius:16px;padding:13px 15px;--tone:#c0fa53}
+#dash #mph-morning[data-level="1"]{--tone:#ffd18a}
+#dash #mph-morning[data-level="2"]{--tone:#ffa599}
+#dash #mph-morning strong{color:var(--tone);font-size:16px}
+#dash #mph-morning p{font-size:13px;margin:6px 0}
+#dash #mph-morning button{min-height:44px;white-space:nowrap}
+#mph-dialog{box-sizing:border-box;width:min(460px,calc(100% - 20px));max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;color:#f6faf3;background:#121b18;border:1px solid #445648;border-radius:22px;padding:18px}
+#mph-dialog::backdrop{background:#030906d9}
+#mph-dialog h2{margin:0;font-size:23px}
+#mph-dialog header{display:flex;justify-content:space-between;align-items:center;padding:0 0 8px;background:transparent;border:0}
+#mph-dialog fieldset{margin:12px 0 0;border:none;padding:0;min-width:0}
+#mph-dialog legend,#mph-dialog .pulse-label{font-size:14px;font-weight:650;color:white;padding:0;margin:0 0 6px}
+#mph-dialog .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#mph-dialog .choices label{margin:0;position:relative;cursor:pointer}
+#mph-dialog .choices input{position:absolute;width:1px;height:1px;opacity:0;margin:0;padding:0}
+#mph-dialog .choices span{display:grid;place-items:center;min-height:45px;padding:4px;text-align:center;border-radius:11px;background:#202e27;border:1px solid #36443b;font-size:13px;color:#e4efe8}
+#mph-dialog .choices input:checked+span{background:#c0fa53;color:#13200c;font-weight:750}
+#mph-dialog .choices input:focus-visible+span{outline:2px solid white;outline-offset:1px}
+#mph-dialog .pulse-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:15px 0 10px}
+#mph-dialog #mph-pulse{width:93px;font-size:16px}
+#mph-dialog .small{margin:6px 0;line-height:1.45;font-size:12px}
+#mph-dialog .btn{min-height:44px}
+#mph-dialog .primary{width:100%;margin-top:8px}
+#mph-dialog #mph-clear{background:none;border:none;color:#f5b1a3;width:100%}
+</style>
+<dialog id="mph-dialog" aria-labelledby="mph-title">
+<form id="mph-form">
+<header><h2 id="mph-title">Ma forme du jour</h2><button class="btn" type="button" id="mph-close" aria-label="Fermer">✕</button></header>
+<p class="small" id="mph-date"></p>
+<div id="mph-questions"></div>
+<div class="pulse-row"><label for="mph-pulse" class="pulse-label">FC au repos · bpm<br><small>Facultatif</small></label><input id="mph-pulse" name="pulse" type="number" step="1" min="1" max="300" inputmode="numeric" placeholder="bpm"></div>
+<p class="small">Conseil indicatif. Ton planning reste inchangé. Les réponses du jour restent sur ce navigateur et sont remplacées au prochain bilan quotidien.</p>
+<button class="btn primary" type="submit">Voir mon conseil</button>
+<button class="btn" type="button" id="mph-clear" hidden>Effacer mes réponses du jour</button>
+</form>
+</dialog>
+<script>
+(()=>{
+ const by=id=>document.getElementById(id),dash=by('dash'),gate=by('login-gate'),dialog=by('mph-dialog'),form=by('mph-form');
+ if(!dash||!gate)return;
+ const questions=[
+ ['sleep','Sommeil',['Bon','Moyen','Mauvais']],
+ ['energy','Énergie',['Bonne','Moyenne','Faible']],
+ ['muscle','Fatigue musculaire',['Faible','Modérée','Forte']],
+ ['pain','Douleur',['Aucune','Légère','Gênante']]
+ ];
+ by('mph-questions').innerHTML=questions.map(([key,title,options])=>'<fieldset><legend>'+title+'</legend><div class="choices">'+options.map((label,i)=>'<label><input required type="radio" name="'+key+'" value="'+i+'"><span>'+label+'</span></label>').join('')+'</div></fieldset>').join('');
+ const todayKey=()=>iso(new Date());
+ function owner(){
+  if(!gate.classList.contains('hide'))return null;
+  let id=cloudSession?.user?.id;
+  if(!id)try{id=JSON.parse(localStorage.getItem('hyrox-cloud-session')||'null')?.user?.id}catch{}
+  return id?'mph-morning-v1-'+id:null;
+ }
+ let editingKey=null,editingDay=null,temporary=null;
+ function read(key,day){
+  let x=temporary?.key===key?temporary.data:null;
+  if(temporary?.key!==key)try{x=JSON.parse(localStorage.getItem(key))}catch{}
+  return x?.date===day&&questions.every(([name])=>[0,1,2].includes(x[name]))?x:null;
+ }
+ function advice(x,plan,rest,done){
+  const flags=[['sleep','sommeil moyen','mauvaise nuit'],['energy','énergie moyenne','énergie faible'],['muscle','fatigue modérée','forte fatigue musculaire'],['pain','douleur légère','douleur gênante']];
+  const reasons=flags.filter(([key])=>x[key]).map(row=>row[x[row[0]]]);
+  const total=x.sleep+x.energy+x.muscle;
+  const level=x.pain===2||total>=5||(x.pain&&total>=3)?2:x.pain||total>=2?1:0;
+  let title=['Maintenir la séance','Alléger la séance','Reporter la séance'][level];
+  let detail=level===2?'Laisse la séance de côté et refais le point demain.':level===1?
+   (/running/i.test(plan.type)?'Remplace les blocs rapides par un footing facile et plus court.':/body|force|musculation/i.test(plan.type+' '+plan.title)?'Enlève une série par exercice et garde des répétitions en réserve.':'Réduis le nombre de tours et prends plus de récupération entre les ateliers.'):
+   'Suis le programme prévu et réévalue tes sensations après l’échauffement.';
+  if(rest||done){title=done?'Séance déjà terminée':'Repos prévu';detail=done?'Garde le reste de la journée pour récupérer.':'Conserve ta journée de repos. Refais le point avant la prochaine séance.'}
+  if(x.pain)detail=(rest||done?'':level===2?'Reporte la séance. ':'Écarte les exercices douloureux et réduis le volume. ')+'Ne force pas sur la zone douloureuse. Si la douleur persiste ou augmente, demande un avis médical.';
+  return {level,title,detail,why:reasons.length?reasons.join(' · '):'Bon sommeil · bonne énergie · peu de fatigue · aucune douleur'};
+ }
+ function renderMorning(){
+  const key=owner(),day=todayKey(),box=by('mph-morning');
+  if(dialog.open&&(editingKey!==key||editingDay!==day)){dialog.close();form.reset()}
+  if(!box)return;
+  box.hidden=true;box.replaceChildren();
+  if(!key||hrTracking)return;
+  const x=read(key,day),plan=session(day),rest=!plan.ex?.length&&/repos|récup|rest/i.test(plan.type+' '+plan.title),done=!!state.logs[day]?.complete;
+  const a=x?advice(x,plan,rest,done):null;
+  box.hidden=false;box.dataset.level=String(a?.level||0);
+  box.innerHTML='<div class="line"><strong></strong><button class="link" type="button"></button></div>';
+  box.querySelector('strong').textContent=a?.title||'Ma forme du jour';
+  const btn=box.querySelector('button');
+  btn.textContent=a?'Modifier':'Faire le point →';
+  btn.onclick=()=>{
+   if(owner()!==key||todayKey()!==day){renderMorning();return}
+   editingKey=key;editingDay=day;form.reset();
+   if(x){for(const [name] of questions)form.elements.namedItem(name).value=String(x[name]);by('mph-pulse').value=x.pulse||''}
+   by('mph-clear').hidden=!x;
+   by('mph-date').textContent=fmt(date(day),{weekday:'long',day:'numeric',month:'long'})+' · 4 réponses rapides';
+   dialog.showModal();
+  };
+  function line(value,small=false){const p=document.createElement('p');if(small)p.className='quiet';p.textContent=value;box.append(p)}
+  if(!a){line(rest?'Facultatif, même les jours de repos.':'15 secondes pour adapter ta séance à tes sensations.',true);return}
+  line(a.why,true);line(a.detail);
+  if(x.pulse){
+   let base=0;try{base=Number(localStorage.getItem('hyrox-hrrest'))}catch{}
+   const diff=x.pulse-base;
+   line('FC au repos · '+x.pulse+' bpm'+(base>=30&&base<=110?' · '+(diff>0?'+':'')+diff+' bpm par rapport au profil':' · sans référence dans le profil'),true);
+  }
+  if(temporary?.key===key)line('Stockage indisponible. Réponses gardées uniquement pendant cette ouverture.',true);
+ }
+ by('mph-close').onclick=()=>dialog.close();
+ function finish(data){
+  if(editingKey&&editingKey===owner()&&editingDay===todayKey()){
+   try{if(data)localStorage.setItem(editingKey,JSON.stringify(data));else localStorage.removeItem(editingKey);temporary=null}
+   catch{temporary={key:editingKey,data}}
+  }
+  dialog.close();form.reset();renderMorning();
+ }
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const data={date:editingDay,pulse:Number(by('mph-pulse').value)||null};
+  for(const [name] of questions)data[name]=Number(form.elements.namedItem(name).value);
+  finish(data);
+ };
+ by('mph-clear').onclick=()=>finish(null);
+ new MutationObserver(renderMorning).observe(dash,{childList:true});
+ new MutationObserver(renderMorning).observe(gate,{attributes:true,attributeFilter:['class']});
+ window.addEventListener('storage',e=>{if(e.key===owner()||e.key==='hyrox-hrrest'){temporary=null;renderMorning()}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderMorning()});
+ renderMorning();
+})();
+</script>
 </body></html>
