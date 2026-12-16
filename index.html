@@ -223,7 +223,14 @@ function seed(){
  return p
 }
 const TEST_DATES=['2027-01-23','2027-03-20','2027-05-08'];
-let state;try{state=JSON.parse(localStorage.getItem(KEY))||{}}catch{state={}}state.logs ||= {};if(!state.plan){state.plan=seed()}else if(!state.planVersion||state.planVersion<2){const previous=legacySeed(),updated=seed();for(const [k,v] of Object.entries(updated)){if(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k]))state.plan[k]=v}state.planVersion=2;localStorage.setItem(KEY,JSON.stringify(state))}{const fresh=seed();for(const k of TEST_DATES){if(!state.plan[k]||!state.plan[k].title?.startsWith('TEST '))state.plan[k]=fresh[k]}if(state.planVersion<3){state.planVersion=3;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<4){const previous=priorSeed(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if(v.type==='Running'&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v;else if(v.type==='HYROX'&&state.plan[k]&&JSON.stringify(state.plan[k])===JSON.stringify(previous[k]))state.plan[k]=v}state.planVersion=4;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<5){const previous=previousSeedV4(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if((v.type==='Running'||v.type==='HYROX')&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v}state.planVersion=5;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<6){const previous=previousSeedV5(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if((v.type==='Running'||v.type==='HYROX')&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v}state.planVersion=6;localStorage.setItem(KEY,JSON.stringify(state))}}let selected=iso(new Date()),week=monday(date(selected));const $=id=>document.getElementById(id);function persist(){localStorage.setItem(KEY,JSON.stringify(state));if(typeof cloudQueueSync==='function')cloudQueueSync()}function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function session(k){return state.plan[k]||{title:'Récupération / repos',type:'Récupération',note:'Repos, marche ou mobilité douce si tu en ressens le besoin.',ex:[]}}function renderCoachContext(){
+let state;try{state=JSON.parse(localStorage.getItem(KEY))||{}}catch{state={}}state.logs ||= {};if(!state.plan){state.plan=seed()}else if(!state.planVersion||state.planVersion<2){const previous=legacySeed(),updated=seed();for(const [k,v] of Object.entries(updated)){if(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k]))state.plan[k]=v}state.planVersion=2;localStorage.setItem(KEY,JSON.stringify(state))}{const fresh=seed();for(const k of TEST_DATES){if(!state.plan[k]||!state.plan[k].title?.startsWith('TEST '))state.plan[k]=fresh[k]}if(state.planVersion<3){state.planVersion=3;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<4){const previous=priorSeed(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if(v.type==='Running'&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v;else if(v.type==='HYROX'&&state.plan[k]&&JSON.stringify(state.plan[k])===JSON.stringify(previous[k]))state.plan[k]=v}state.planVersion=4;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<5){const previous=previousSeedV4(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if((v.type==='Running'||v.type==='HYROX')&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v}state.planVersion=5;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<6){const previous=previousSeedV5(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if((v.type==='Running'||v.type==='HYROX')&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v}state.planVersion=6;localStorage.setItem(KEY,JSON.stringify(state))}}let selected=iso(new Date()),week=monday(date(selected));const $=id=>document.getElementById(id);function persist(){localStorage.setItem(KEY,JSON.stringify(state));if(typeof cloudQueueSync==='function')cloudQueueSync()}function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}var flexPlan;
+function planDates(){return flexPlan?flexPlan.dates():Object.keys(state.plan)}
+function flexHistory(k){
+ const existing=state.logs[k];
+ if(existing?.flexSession)return {flexSession:existing.flexSession,flexOrigin:existing.flexOrigin};
+ return flexPlan?.changed(k)?{flexSession:session(k),flexOrigin:flexPlan.origin(k)}:{};
+}
+function session(k){return (flexPlan?flexPlan.resolve(k):state.plan[k])||{title:'Récupération / repos',type:'Récupération',note:'Repos, marche ou mobilité douce si tu en ressens le besoin.',ex:[]}}function renderCoachContext(){
  const s=session(selected),d=date(selected),start=date('2026-12-21'),end=date('2027-05-30');
  const inPlan=d>=start&&d<=end;
  const w=inPlan?Math.floor((d-start)/604800000)+1:null;
@@ -238,7 +245,7 @@ let state;try{state=JSON.parse(localStorage.getItem(KEY))||{}}catch{state={}}sta
  const html='<div class="coach-item"><span>📍 Position dans le plan</span><strong>'+(w?'Semaine '+w+' / 23':'Hors cycle principal')+'</strong><small>'+safe(phase)+(deload?' · Semaine allégée':'')+'</small></div><div class="coach-item"><span>⚡ Stimulus recherché</span><strong>'+safe(stimulus)+'</strong></div><div class="coach-item"><span>🎯 Objectif de la séance</span><strong>'+safe(objective)+'</strong><small>'+safe((s.ex||[]).slice(0,3).map(e=>e[0]+' : '+e[1]+' '+e[2]).join(' · '))+'</small></div>';
  $('coach-context').innerHTML=html;
 }
-function renderWeek(){week=monday(date(selected));$('weektitle').textContent=fmt(week,{day:'numeric',month:'short'})+' – '+fmt(add(week,6),{day:'numeric',month:'short'});$('days').innerHTML=Array.from({length:7},(_,i)=>{let d=add(week,i),k=iso(d),s=session(k),done=state.logs[k]?.complete;return `<button class="day ${k===selected?'selected':''} ${done?'done':''}" data-date="${k}"><small>${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'][i]}</small><strong>${d.getDate()}</strong><small>${s.type==='Récupération'?'Repos':s.type}</small></button>`}).join('');document.querySelectorAll('.day').forEach(b=>b.onclick=()=>{selected=b.dataset.date;render()});let ks=Array.from({length:7},(_,i)=>iso(add(week,i)));let planned=ks.filter(k=>state.plan[k]).length,done=ks.filter(k=>state.logs[k]?.complete).length,km=ks.reduce((n,k)=>n+(Number(String(state.logs[k]?.distance||0).replace(',','.'))||0),0);$('count-planned').textContent=planned;$('count-done').textContent=done;$('count-run').textContent=km.toFixed(1).replace('.',',');$('weekprogress').style.width=(planned?done/planned*100:0)+'%'}function render(){renderWeek();renderCoachContext();let s=session(selected),log=state.logs[selected]||{};const restDay=(!Array.isArray(s.ex)||s.ex.length===0)&&(/récup|repos|rest/i.test(String(s.type||''))||/récup|repos|rest/i.test(String(s.title||'')));$('session-form').style.display=restDay?'none':'';$('live-rest-wrap').style.display=liveStrength(s)?'block':'none';renderRunningMode(s,log);renderSessionHeartRate(log);liveSessionSummary();reviewPanel();$('selected-date').textContent=fmt(date(selected),{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('session-title').textContent=s.title;$('session-tag').textContent=s.type;$('session-note').textContent=displayRunningTarget(s.note,true);$('compact-blocks').innerHTML=s.ex.length?s.ex.map((ex,i)=>'<div class="compact-block"><span class="compact-number">'+(i+1)+'</span><div><strong>'+safe(ex[0])+'</strong><div class="small">'+safe(displayRunningTarget([ex[1],ex[2]].filter(Boolean).join(' · '),true))+'</div></div></div>').join(''):'<p class="small">Récupération / repos.</p>';$('session-exercises').innerHTML=s.ex.length?s.ex.map((ex,i)=>{let v=log.ex?.[i]||{};return `<div class="exercise"><div class="row"><h3>${safe(ex[0])}</h3><label class="check"><input type="checkbox" data-ex="${i}" data-field="done" ${v.done?'checked':''}> Fait</label></div><div class="small">Prévu : ${safe(displayRunningTarget([ex[1],ex[2]].filter(Boolean).join(' · '),true))}</div><div class="formgrid"><div><label>Répétitions / durée</label><input data-ex="${i}" data-field="reps" value="${safe(v.reps??'')}" placeholder="${safe(ex[1])}"></div><div><label>Charge / allure</label><input data-ex="${i}" data-field="load" value="${safe(v.load??'')}" placeholder="${safe(ex[2])}"></div><div><label>RPE /10</label><select data-ex="${i}" data-field="rpe"><option value="">—</option>${Array.from({length:10},(_,n)=>`<option value="${n+1}" ${String(v.rpe||'')===String(n+1)?'selected':''}>${n+1}</option>`).join('')}</select></div></div><p><label>Commentaire</label><textarea data-ex="${i}" data-field="comment" placeholder="Sensations, technique, difficultés...">${safe(v.comment||'')}</textarea></p></div>`}).join(''):'<p class="empty">Journée de récupération. Tu peux noter tes sensations ci-dessous.</p>';$('duration').value=log.duration||'';$('distance').value=log.distance||'';$('fatigue').value=log.fatigue||'';$('overall').value=log.overall||'';$('complete').checked=!!log.complete;$('saved').textContent='';$('session-feedback').open=!!(log.complete||log.duration||log.overall||log.ex?.some(e=>e?.done||e?.reps||e?.comment));$('toggle-bilan').textContent=$('session-feedback').open?'✕ Masquer le bilan':'📝 Afficher le bilan détaillé'}function displayRunningTarget(value,force){
+function renderWeek(){week=monday(date(selected));$('weektitle').textContent=fmt(week,{day:'numeric',month:'short'})+' – '+fmt(add(week,6),{day:'numeric',month:'short'});$('days').innerHTML=Array.from({length:7},(_,i)=>{let d=add(week,i),k=iso(d),s=session(k),done=state.logs[k]?.complete;return `<button class="day ${k===selected?'selected':''} ${done?'done':''}" data-date="${k}"><small>${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'][i]}</small><strong>${d.getDate()}</strong><small>${s.title==='Indisponible'?'Absent':s.type==='Récupération'?'Repos':safe(s.type)}</small></button>`}).join('');document.querySelectorAll('.day').forEach(b=>b.onclick=()=>{selected=b.dataset.date;render()});let ks=Array.from({length:7},(_,i)=>iso(add(week,i)));flexPlan?.bindDays();let planned=ks.filter(k=>session(k).ex?.length).length,done=ks.filter(k=>state.logs[k]?.complete).length,km=ks.reduce((n,k)=>n+(Number(String(state.logs[k]?.distance||0).replace(',','.'))||0),0);$('count-planned').textContent=planned;$('count-done').textContent=done;$('count-run').textContent=km.toFixed(1).replace('.',',');$('weekprogress').style.width=(planned?done/planned*100:0)+'%'}function render(){flexPlan?.reset();renderWeek();flexPlan?.draw();renderCoachContext();let s=session(selected),log=state.logs[selected]||{};const restDay=(!Array.isArray(s.ex)||s.ex.length===0)&&(/récup|repos|rest/i.test(String(s.type||''))||/récup|repos|rest/i.test(String(s.title||'')));$('session-form').style.display=restDay?'none':'';$('live-rest-wrap').style.display=liveStrength(s)?'block':'none';renderRunningMode(s,log);renderSessionHeartRate(log);liveSessionSummary();reviewPanel();$('selected-date').textContent=fmt(date(selected),{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('session-title').textContent=s.title;$('session-tag').textContent=s.type;$('session-note').textContent=displayRunningTarget(s.note,true);$('compact-blocks').innerHTML=s.ex.length?s.ex.map((ex,i)=>'<div class="compact-block"><span class="compact-number">'+(i+1)+'</span><div><strong>'+safe(ex[0])+'</strong><div class="small">'+safe(displayRunningTarget([ex[1],ex[2]].filter(Boolean).join(' · '),true))+'</div></div></div>').join(''):'<p class="small">Récupération / repos.</p>';$('session-exercises').innerHTML=s.ex.length?s.ex.map((ex,i)=>{let v=log.ex?.[i]||{};return `<div class="exercise"><div class="row"><h3>${safe(ex[0])}</h3><label class="check"><input type="checkbox" data-ex="${i}" data-field="done" ${v.done?'checked':''}> Fait</label></div><div class="small">Prévu : ${safe(displayRunningTarget([ex[1],ex[2]].filter(Boolean).join(' · '),true))}</div><div class="formgrid"><div><label>Répétitions / durée</label><input data-ex="${i}" data-field="reps" value="${safe(v.reps??'')}" placeholder="${safe(ex[1])}"></div><div><label>Charge / allure</label><input data-ex="${i}" data-field="load" value="${safe(v.load??'')}" placeholder="${safe(ex[2])}"></div><div><label>RPE /10</label><select data-ex="${i}" data-field="rpe"><option value="">—</option>${Array.from({length:10},(_,n)=>`<option value="${n+1}" ${String(v.rpe||'')===String(n+1)?'selected':''}>${n+1}</option>`).join('')}</select></div></div><p><label>Commentaire</label><textarea data-ex="${i}" data-field="comment" placeholder="Sensations, technique, difficultés...">${safe(v.comment||'')}</textarea></p></div>`}).join(''):'<p class="empty">Journée de récupération. Tu peux noter tes sensations ci-dessous.</p>';$('duration').value=log.duration||'';$('distance').value=log.distance||'';$('fatigue').value=log.fatigue||'';$('overall').value=log.overall||'';$('complete').checked=!!log.complete;$('saved').textContent='';$('session-feedback').open=!!(log.complete||log.duration||log.overall||log.ex?.some(e=>e?.done||e?.reps||e?.comment));$('toggle-bilan').textContent=$('session-feedback').open?'✕ Masquer le bilan':'📝 Afficher le bilan détaillé'}function displayRunningTarget(value,force){
  const original=String(value||'');
  if(!force||$('run-terrain')?.value!=='treadmill')return original;
  // Convert pace written as 4:10/km, 4’10/km or 4'10/km, including pace ranges.
@@ -367,7 +374,7 @@ function reviewSession(k,log){
   }
  });
  const saved=reviewNumber(hr.zoneMax),max=saved||reviewNumber(localStorage.getItem('hyrox-hrmax')),zones=reviewZoneTimes(hr,max);
- const next=Object.keys(state.plan).sort().find(d=>d>k&&state.plan[d]?.ex?.length);
+ const next=planDates().sort().find(d=>d>k&&session(d).ex?.length);
  if(fatigue>=8||highEffort)tips.push('Fatigue élevée ou effort déclaré à 9/10 ou plus. Pour la prochaine séance, commence doucement et réduis le volume si la fatigue persiste.');
  if(fast.length)tips.push(fast.join(', ')+' · Allure plus rapide que prévu. Au prochain fractionné, pars à l’allure cible dès la première répétition.');
  if(heavy.length)tips.push(heavy.join(', ')+' · Tu as dépassé une charge prévue. Vérifie le nombre de répétitions et le ressenti avant d’augmenter à nouveau.');
@@ -417,7 +424,7 @@ function renderRunningMode(s,log){
  updateRunningSpeed();
 }
 $('run-terrain').addEventListener('change',()=>{localStorage.setItem('hyrox-running-terrain',$('run-terrain').value);if(state.logs[selected]){state.logs[selected].terrain=$('run-terrain').value;persist()}render()});
-function collect(){let log={...(state.logs[selected]?.raceResult?{raceResult:state.logs[selected].raceResult}:{}),completedBlocks:state.logs[selected]?.completedBlocks||[],hr:(hrTrackedDate===selected&&hrFinished)||state.logs[selected]?.hr||null,ex:[],duration:$('duration').value,distance:$('distance').value,terrain:$('run-terrain').value,fatigue:$('fatigue').value,overall:$('overall').value,complete:$('complete').checked,updated:new Date().toISOString()};document.querySelectorAll('[data-ex]').forEach(el=>{let i=Number(el.dataset.ex);log.ex[i]||={};log.ex[i][el.dataset.field]=el.type==='checkbox'?el.checked:el.value});return log}function report(){let s=session(selected),l=collect();const a=reviewSession(selected,l);return `Séance ${selected} — ${s.title}\n`+s.ex.map((e,i)=>{let x=l.ex[i]||{};return `${i+1}. ${e[0]} : prévu ${e[1]} ${e[2]}; réalisé ${x.reps||'non indiqué'}; charge/allure ${x.load||'non indiquée'}; RPE ${x.rpe||'?'}; ${x.comment||''}`}).join('\n')+`\nDurée : ${l.duration||'?'} min\nDistance : ${l.distance||'?'} km\nFatigue : ${l.fatigue||'?'} /10\nBilan : ${l.overall||'non indiqué'}`+(l.complete?'\n'+[a.checked?a.matched+' / '+a.checked+' cibles évaluées atteintes':'',...a.deltas,a.zones?'Temps estimés · '+a.zones.bins.map((n,i)=>'Z'+(i+1)+' '+hrClock(Math.round(n))).join(' · '):'',...a.tips].filter(Boolean).join('\n'):'')}function renderHistory(){let keys=Object.keys(state.logs).sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>{let l=state.logs[k];return `<div class="history-item"><span class="badge">${safe(k)}</span> — ${safe(session(k).title)}<br><span class="small">${l.complete?'✓ Terminée':'Brouillon'} · RPE/fatigue ${safe(l.fatigue||'—')} · ${safe(l.distance||'0')} km</span> <button class="btn" data-open="${k}">Voir</button></div>`}).join(''):'<div class="empty">Aucune séance enregistrée.</div>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selected=b.dataset.open;show('plan');render()});let finished=keys.filter(k=>state.logs[k].complete).length,km=keys.reduce((a,k)=>a+(Number(String(state.logs[k].distance||0).replace(',','.'))||0),0);$('indicators').innerHTML=`<div class="statgrid"><div class="stat"><b>${finished}</b><span>Séances validées</span></div><div class="stat"><b>${km.toFixed(1)}</b><span>Km consignés</span></div><div class="stat"><b>${keys.length}</b><span>Jours renseignés</span></div></div>`}
+function collect(){let log={...flexHistory(selected),...(state.logs[selected]?.raceResult?{raceResult:state.logs[selected].raceResult}:{}),completedBlocks:state.logs[selected]?.completedBlocks||[],hr:(hrTrackedDate===selected&&hrFinished)||state.logs[selected]?.hr||null,ex:[],duration:$('duration').value,distance:$('distance').value,terrain:$('run-terrain').value,fatigue:$('fatigue').value,overall:$('overall').value,complete:$('complete').checked,updated:new Date().toISOString()};document.querySelectorAll('[data-ex]').forEach(el=>{let i=Number(el.dataset.ex);log.ex[i]||={};log.ex[i][el.dataset.field]=el.type==='checkbox'?el.checked:el.value});return log}function report(){let s=session(selected),l=collect();const a=reviewSession(selected,l);return `Séance ${selected} — ${s.title}\n`+s.ex.map((e,i)=>{let x=l.ex[i]||{};return `${i+1}. ${e[0]} : prévu ${e[1]} ${e[2]}; réalisé ${x.reps||'non indiqué'}; charge/allure ${x.load||'non indiquée'}; RPE ${x.rpe||'?'}; ${x.comment||''}`}).join('\n')+`\nDurée : ${l.duration||'?'} min\nDistance : ${l.distance||'?'} km\nFatigue : ${l.fatigue||'?'} /10\nBilan : ${l.overall||'non indiqué'}`+(l.complete?'\n'+[a.checked?a.matched+' / '+a.checked+' cibles évaluées atteintes':'',...a.deltas,a.zones?'Temps estimés · '+a.zones.bins.map((n,i)=>'Z'+(i+1)+' '+hrClock(Math.round(n))).join(' · '):'',...a.tips].filter(Boolean).join('\n'):'')}function renderHistory(){let keys=Object.keys(state.logs).sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>{let l=state.logs[k];return `<div class="history-item"><span class="badge">${safe(k)}</span> — ${safe(session(k).title)}<br><span class="small">${l.complete?'✓ Terminée':'Brouillon'} · RPE/fatigue ${safe(l.fatigue||'—')} · ${safe(l.distance||'0')} km</span> <button class="btn" data-open="${k}">Voir</button></div>`}).join(''):'<div class="empty">Aucune séance enregistrée.</div>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selected=b.dataset.open;show('plan');render()});let finished=keys.filter(k=>state.logs[k].complete).length,km=keys.reduce((a,k)=>a+(Number(String(state.logs[k].distance||0).replace(',','.'))||0),0);$('indicators').innerHTML=`<div class="statgrid"><div class="stat"><b>${finished}</b><span>Séances validées</span></div><div class="stat"><b>${km.toFixed(1)}</b><span>Km consignés</span></div><div class="stat"><b>${keys.length}</b><span>Jours renseignés</span></div></div>`}
 function progressNum(v){const n=Number(String(v??'').replace(',','.'));return Number.isFinite(n)?n:NaN}
 function progressLoad(v){const t=String(v??'').toLowerCase().replace(',','.');const m=t.match(/(?:[2x×]\s*)?(\d+(?:\.\d+)?)\s*kg/);return m?Number(m[1]):NaN}
 function progressPace(v){const t=String(v??'');const m=t.match(/(\d{1,2}):(\d{2})\s*(?:min\/km|\/km)/i);return m?Number(m[1])*60+Number(m[2]):NaN}
@@ -441,7 +448,7 @@ function renderProgress(){
  const all=Object.entries(state.logs).filter(([date,l])=>l&&l.complete).sort(([a],[b])=>a.localeCompare(b));
  const runs=[],loads=new Map(),hyrox=[],fatigues=[],distances=[];
  for(const [date,log] of all){
-  const plan=state.plan[date]||{},type=String(plan.type||'').toLowerCase();
+  const plan=session(date),type=String(plan.type||'').toLowerCase();
   const dist=progressNum(log.distance),duration=progressNum(log.duration),fatigue=progressNum(log.fatigue);
   if(Number.isFinite(fatigue)&&fatigue>=1&&fatigue<=10)fatigues.push({date,value:fatigue});
   if(Number.isFinite(dist)&&dist>0){distances.push({date,value:dist});if(type.includes('run')&&Number.isFinite(duration)&&duration>0)runs.push({date,name:plan.title||'Running',value:duration*60/dist})}
@@ -483,7 +490,7 @@ $('prev').onclick=()=>{selected=iso(add(week,-7));render()};$('next').onclick=()
  if(!confirm('Supprimer définitivement le bilan du '+selected+' (chrono, cardio et notes) ? La séance prévue au programme sera conservée.'))return;
  delete state.logs[selected];markDeletedLog(selected);persist();render();
  $('saved').textContent='✓ Bilan supprimé. La suppression sera synchronisée avec ton compte.';
-};$('copy').onclick=async()=>{let t=report();try{await navigator.clipboard.writeText(t);$('saved').textContent='✓ Compte rendu copié.'}catch{prompt('Copie ton compte rendu :',t)}};$('save-plan').onclick=()=>{let k=$('edit-date').value;if(!k)return alert('Choisis une date');state.plan[k]={title:$('edit-title').value.trim()||'Séance personnalisée',type:$('edit-type').value,note:$('edit-note').value,ex:$('edit-exercises').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{let x=l.split('|').map(v=>v.trim());return[x[0]||'Exercice',x[1]||'à définir',x[2]||'à définir']})};selected=k;persist();show('plan');render()};$('export').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ma-prog-hybrid-sauvegarde-'+iso(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};$('import').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let v=JSON.parse(await f.text());if(!v.plan||!v.logs)throw Error('Format incorrect');if(!confirm('Remplacer les données locales par cette sauvegarde ?'))return;state=v;persist();render();alert('Sauvegarde importée')}catch(err){alert('Import impossible : '+err.message)}};for(let i=1;i<=10;i++)$('fatigue').insertAdjacentHTML('beforeend',`<option value="${i}">${i}</option>`);
+};$('copy').onclick=async()=>{let t=report();try{await navigator.clipboard.writeText(t);$('saved').textContent='✓ Compte rendu copié.'}catch{prompt('Copie ton compte rendu :',t)}};$('save-plan').onclick=()=>{let k=$('edit-date').value;if(!k)return alert('Choisis une date');if(flexPlan&&(flexPlan.moved(k)||flexPlan.origin(k)!==k||flexPlan.away(k)||flexPlan.changed(k)))return alert('Rétablis d’abord la date et la version initiales dans le planning.');state.plan[k]={title:$('edit-title').value.trim()||'Séance personnalisée',type:$('edit-type').value,note:$('edit-note').value,ex:$('edit-exercises').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{let x=l.split('|').map(v=>v.trim());return[x[0]||'Exercice',x[1]||'à définir',x[2]||'à définir']})};selected=k;persist();show('plan');render()};$('export').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ma-prog-hybrid-sauvegarde-'+iso(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};$('import').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let v=JSON.parse(await f.text());if(!v.plan||!v.logs)throw Error('Format incorrect');if(!confirm('Remplacer les données locales par cette sauvegarde ?'))return;state=v;persist();render();alert('Sauvegarde importée')}catch(err){alert('Import impossible : '+err.message)}};for(let i=1;i<=10;i++)$('fatigue').insertAdjacentHTML('beforeend',`<option value="${i}">${i}</option>`);
 
 
 
@@ -559,7 +566,7 @@ function hrStop(){
  if(values.length){hrFinished.avg=Math.round(values.reduce((a,b)=>a+b,0)/values.length);hrFinished.max=Math.max(...values);hrFinished.min=Math.min(...values);hrFinished.trace=hrSamples.map(x=>[Math.round(x.t/1000),x.bpm]).filter((x,i,a)=>i===0||x[0]!==a[i-1][0])}
  const date=hrTrackedDate;
  const existing=state.logs[date]||{};
- state.logs[date]={...existing,hr:hrFinished,completedBlocks:workoutCompletedSteps.slice(),duration:existing.duration||String(Math.round(elapsed/60)),updated:new Date().toISOString()};
+ state.logs[date]={...existing,...flexHistory(date),hr:hrFinished,completedBlocks:workoutCompletedSteps.slice(),duration:existing.duration||String(Math.round(elapsed/60)),updated:new Date().toISOString()};
  if(selected===date){$('duration').value=String(Math.round(elapsed/60));$('complete').checked=true;state.logs[date]=collect();state.logs[date].hr=hrFinished;state.logs[date].completedBlocks=workoutCompletedSteps.slice();state.logs[date].complete=true}
  else state.logs[date].complete=true;
  persist();renderWeek();$('workout-screen').classList.add('hide');if(selected===date){$('session-feedback').open=true;$('toggle-bilan').textContent='Masquer le bilan';liveSessionSummary();renderSessionHeartRate(state.logs[date]);reviewPanel(true)}hrRefresh();
@@ -896,7 +903,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
    const start=new Date('2026-12-21T12:00:00'),end=new Date('2027-05-30T12:00:00'),today=new Date();
    const weeks=Math.max(0,Math.ceil((end-today)/604800000)),total=Math.max(1,Math.round((end-start)/604800000));
    const done=Object.entries(state.logs).filter(([d,l])=>l?.complete&&d>='2026-12-21'&&d<='2027-05-30').length;
-   const planned=Object.entries(state.plan).filter(([d,x])=>d>='2026-12-21'&&d<='2027-05-30'&&x?.ex?.length).length;
+   const planned=planDates().filter(d=>d>='2026-12-21'&&d<='2027-05-30'&&session(d).ex?.length).length;
    race.innerHTML='<div class="statgrid"><div class="stat"><b>'+weeks+'</b><span>Semaines restantes</span></div><div class="stat"><b>'+done+'</b><span>Séances validées</span></div><div class="stat"><b>'+planned+'</b><span>Séances prévues</span></div></div><p class="small">Cycle de '+total+' semaines · Tests programmés : 23 janvier, 20 mars et 8 mai 2027. Suivi indicatif basé sur les bilans enregistrés.</p>';
   }
  };
@@ -920,7 +927,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
 
  function validNumber(v){if(v===null||v===undefined||String(v).trim()==='')return null;const n=Number(String(v).replace(',','.'));return Number.isFinite(n)&&n>0?n:null}
  function draw(){
-  const d=storyDate||selected,log=state.logs[d],plan=state.plan[d]||{};
+  const d=storyDate||selected,log=state.logs[d],plan=session(d);
   if(!log){el('story-status').textContent='Enregistre ton bilan avant de générer la story.';return}
   const style=document.querySelector('input[name="story-style"]:checked')?.value||'stats',withPhoto=style!=='stats'&&!!photo;
   ctx.clearRect(0,0,W,H);ctx.fillStyle='#0c120f';ctx.fillRect(0,0,W,H);
@@ -1117,12 +1124,13 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
  const main=document.querySelector('main.wrap'),plan=$('page-plan');
  const paths=['M3 10 12 3l9 7v11h-6v-7H9v7H3Z','M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2','M3 20h18M5 16v-4m7 4V8m7 8V4','M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0'];
  main.insertAdjacentHTML('afterbegin','<div id="brand"><span><svg width="32" height="28" viewBox="0 0 32 28" aria-hidden="true"><path fill="#c0fa53" d="M0 24 10 4h6L6 24zm9 0L19 4h6L15 24zm9 0 8-16 3 6-5 10z"/></svg>Ma Prog Hybrid</span><span id="stamp"></span></div><section id="dash" aria-label="Accueil"></section><nav id="dock" aria-label="Navigation principale">'+['Accueil','Planning','Progression','Profil'].map((name,i)=>'<button data-view="'+['home','plan','progress','profile'][i]+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'+name+'</button>').join('')+'</nav>');
- $('today').insertAdjacentHTML('afterend','<details id="month-view"><summary>Calendrier mensuel</summary><div class="month-head"><button class="btn" aria-label="Mois précédent" id="back-month">‹</button><strong id="month-title"></strong><button class="btn" aria-label="Mois suivant" id="forward-month">›</button></div><div class="month-days" id="month-days"></div><p>🟢 Prévue · 🔵 Validée · Gris pour le repos</p></details>');
+ $('today').insertAdjacentHTML('afterend','<details id="month-view"><summary>Calendrier mensuel</summary><div class="month-head"><button class="btn" aria-label="Mois précédent" id="back-month">‹</button><strong id="month-title"></strong><button class="btn" aria-label="Mois suivant" id="forward-month">›</button></div><div class="month-days" id="month-days"></div><p>🟢 Prévue · 🔵 Validée · Gris pour le repos · Orange pour les absences</p></details>');
  const today=()=>iso(new Date()), short=k=>fmt(date(k),{weekday:'short',day:'numeric',month:'short'});
  const active=k=>{const s=session(k);return !!(s.ex?.length||(!/récup|repos|rest/i.test(s.type+' '+s.title)&&state.plan[k]))};
  const metric=(n,label)=>'<div class="quiet"><b>'+safe(n)+'</b>'+label+'</div>';
+ function suspended(k){return session(k).title==='Indisponible'}
  function dayButton(k,small){
-  const d=date(k),done=state.logs[k]?.complete,colour=done?'#67caff':active(k)?'var(--lime)':'#65716a';
+  const d=date(k),done=state.logs[k]?.complete,colour=done?'#67caff':suspended(k)?'#f2b76f':active(k)?'var(--lime)':'#65716a';
   return '<button data-go="'+k+'" '+(small?(k===today()?'aria-current="date"':''):'aria-pressed="'+(k===selected)+'"')+' aria-label="'+safe(short(k)+' · '+session(k).title+(done?' · validée':''))+'">'+(small?'<small>'+fmt(d,{weekday:'short'}).replace('.','')+'</small>':'')+d.getDate()+'<i class="dot" style="--mark:'+colour+'"></i></button>'
  }
  let month=selected.slice(0,7);
@@ -1137,7 +1145,7 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
  $('month-view').ontoggle=()=>{if($('month-view').open){month=selected.slice(0,7);calendar()}};
  function dashboard(){
   const k=today(),d=date(k),s=session(k),rest=!active(k),complete=!!state.logs[k]?.complete;
-  const keys=Object.keys(state.plan).sort(),next=keys.find(x=>x>k&&active(x));
+  const keys=planDates().sort(),next=keys.find(x=>x>k&&active(x));
   const wk=Array.from({length:7},(_,i)=>iso(add(monday(d),i)));
   const done=wk.filter(x=>state.logs[x]?.complete).length,total=wk.filter(active).length;
   const km=wk.reduce((n,x)=>n+(Number(String(state.logs[x]?.distance||0).replace(',','.'))||0),0);
@@ -1148,8 +1156,8 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
   const button=(key,label,primary=false)=>'<button class="btn'+(primary?' primary':'')+'" data-go="'+key+'">'+label+'</button>';
   const list=(s.ex||[]).slice(0,3).map(e=>'<div>'+safe(e[0])+'<small>'+safe(e[1])+'</small></div>').join('');
   $('dash').innerHTML=`<div><article class="feature">
-   <div class="line"><span class="cap">Aujourd’hui · ${safe(rest?'Repos':s.type)}</span><span class="quiet">${complete?'✓ Validée':rest?'':(s.ex||[]).length+' blocs'}</span></div>
-   <h2>${rest?'Récupération':safe(s.title)}</h2><p>${safe(s.note)}</p>
+   <div class="line"><span class="cap">Aujourd’hui · ${safe(suspended(k)?'Indisponible':rest?'Repos':s.type)}</span><span class="quiet">${complete?'✓ Validée':rest?'':(s.ex||[]).length+' blocs'}</span></div>
+   <h2>${suspended(k)?'Indisponible':rest?'Récupération':safe(s.title)}</h2><p>${safe(s.note)}</p>
    ${rest&&next?'<div class="next-up"><span class="cap">Prochaine séance · '+short(next)+'</span><strong>'+safe(session(next).title)+'</strong></div>':!rest?'<div class="blocks">'+list+'</div>':''}
    <div class="actions">${hrTracking?button(hrTrackedDate,'Reprendre la séance',true):rest?button(next||k,next?'Voir la prochaine séance →':'Voir le planning →',true):button(k,complete?'Consulter mon bilan →':'Préparer ma séance →',true)}</div>
    </article><article id="mph-morning" hidden aria-live="polite"></article><article class="race"><div class="line"><div><div class="cap">Objectif · 30 mai 2027</div><h3>Agora Race PRO</h3></div><strong>${tag}</strong></div>
@@ -1532,7 +1540,8 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
    (ts.length?'<p>'+div+' · '+items.map((r,i)=>day(r.date)+' · '+clock(ts[i])).join(' / ')+'</p>':'');
  }
  function tests(){
-  $p('tests').innerHTML=TEST_DATES.map((d,i)=>{
+  $p('tests').innerHTML=TEST_DATES.map((original,i)=>{
+   const d=flexPlan?.moved(original)||original;
    const s=session(d),l=state.logs[d],steps=(l?.completedBlocks||[]).filter(x=>x.elapsedSeconds>0);
    return '<details><summary>'+day(d)+' · '+(l?.complete?'Validé':l?'Brouillon':d<iso(new Date())?'Non renseigné':'Prévu')+'</summary><p>'+safe(s.title)+'</p>'+
     (l?'<p>'+[reviewDuration(l)?hrClock(reviewDuration(l)):'',l.hr?.avg?safe(l.hr.avg)+' bpm':'',l.fatigue?'Fatigue '+safe(l.fatigue)+'/10':''].filter(Boolean).join(' · ')+'</p>':'')+
@@ -1550,6 +1559,201 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
   if(d.testDay){selected=d.testDay;show('plan');render();window.scrollTo(0,0)}
  };
  new MutationObserver(paint).observe($('progress-summary'),{childList:true});
+})();
+</script>
+<style>
+#mph-flex{border:1px solid #40563e;border-radius:14px;margin:12px 0;background:#111b17;scroll-margin-top:12px}
+#mph-flex summary{cursor:pointer;font-weight:700;color:var(--lime);padding:14px;font-size:14px}
+#mph-flex .fx-inner{padding:0 12px 14px;overflow-wrap:anywhere}
+#mph-flex h3{margin:18px 0 7px;font-size:15px}
+#mph-flex label{display:block;color:#c3d6c8;margin:7px 0;min-width:0}
+#mph-flex input{display:block;width:100%;min-width:0;max-width:100%;padding:10px 6px;margin-top:5px;font:14px system-ui}
+#mph-flex .fx-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:7px}
+#mph-flex .fx-row,#mph-flex .fx-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:10px;font-size:13px}
+#mph-flex .fx-line{padding:9px 0;border-top:1px solid #34463a}
+#mph-flex .fx-line span{flex:1;min-width:135px}
+#mph-flex .btn{font-size:13px}
+#mph-flex .btn:disabled{opacity:.5}
+#fx-alert:not(:empty){padding:10px;background:#24372c;border-radius:10px;margin-bottom:12px;font-size:14px}
+#days .day[draggable=true]{cursor:grab}
+#days .day[data-away=true]:not(.selected){border-color:#c69158;color:#ffd9a1}
+#fx-shortcut{width:100%;margin-top:8px;color:var(--lime)}
+</style>
+<script>
+var flexPlan;
+(()=>{
+ const host=$('session-note');
+ const panel=document.createElement('details');panel.id='mph-flex';host.after(panel);
+ const shortcut=document.createElement('button');shortcut.id='fx-shortcut';shortcut.className='btn';shortcut.textContent='Organiser mon planning';$('today').after(shortcut);
+ shortcut.onclick=()=>{panel.open=true;panel.scrollIntoView({block:'start'})};
+ const today=()=>iso(new Date()),shift=(k,n)=>iso(add(date(k),n)),label=k=>fmt(date(k),{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+ const ok=k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&Number.isFinite(date(k).getTime())&&iso(date(k))===k;
+ const empty=()=>({moves:{},home:{},away:[]});
+ let prefs=empty(),key=null,drag='',dirty=false;
+ function account(){
+  let uid=cloudSession?.user?.id;
+  if(!uid)try{uid=JSON.parse(localStorage.getItem('hyrox-cloud-session')||'null')?.user?.id}catch{}
+  return uid?'mph-flex-v1-'+uid:null;
+ }
+ function load(){
+  key=account();prefs=empty();
+  if(key)try{const v=JSON.parse(localStorage.getItem(key));if(v?.moves&&v.home&&Array.isArray(v.away))prefs=v}catch{}
+ }
+ function homeSession(s){
+  const ex=s.ex.map(([name,rep,target])=>{
+   const n=name.toLowerCase(),sets=rep.match(/^\d+\s*[x×]/i)?.[0]||'';
+   if(/sled push/.test(n))return ['Marche en poussée contre un mur',sets+' 25 s','Contrôlé'];
+   if(/sled pull/.test(n))return ['Rowing barre',sets+' 10','Charge confortable'];
+   if(/farmer/.test(n))return ['Farmer Carry haltères',rep,'2 × 22,5 kg'];
+   if(/lunges|fentes/.test(n))return ['Fentes avec sandbag',rep,'25 kg'];
+   if(/skierg|rowerg|bikeerg|rameur/.test(n))return [/footing|course/.test(n)?'Footing ou elliptique':'Elliptique',/\bmin\b/.test(rep)?rep:sets+' 2 min','Effort régulier'];
+   if(/tirage vertical|tirage horizontal|rowing machine|lat row/.test(n))return ['Rowing haltère sur banc',rep,'Par côté · charge au choix'];
+   if(/rowing$/.test(n))return ['Rowing barre',rep,'Charge confortable'];
+   if(/triceps.*(?:poulie|corde)/.test(n))return ['Extension triceps haltère',rep,'Charge au choix'];
+   if(/crunch machine/.test(n))return ['Crunch au sol',rep,'Poids du corps'];
+   if(/relevés de genoux/.test(n))return ['Relevés de genoux allongé',rep,'Poids du corps'];
+   if(/wall ball/.test(n))return [name,rep,'Wall ball disponible'];
+   if(/haltère|curl|élévation|extension triceps|développé épaules/.test(n)&&/kg/.test(target)){
+    const kg=Number(target.match(/(\d+(?:[.,]\d+)?)\s*kg/i)?.[1]?.replace(',','.'));
+    if(kg>22.5)return [name,rep,'2 × 22,5 kg'];
+   }
+   if(/squat/.test(n))return ['Goblet squat',rep,'Haltère jusqu’à 22,5 kg'];
+   return [name,rep,target];
+  });
+  return {...s,title:s.title+' · Maison',note:'Maison · '+(/running/i.test(s.type)?'Course en extérieur. ':'')+'Variantes selon le matériel disponible. '+s.note,ex};
+ }
+ function away(k){return prefs.away.some(a=>a.start<=k&&k<=a.end)}
+ function booked(k){return !!state.logs[k]||(hrTracking&&hrTrackedDate===k)}
+ function moved(k){
+  const finished=Object.keys(state.logs).find(d=>d!==k&&state.logs[d]?.flexOrigin===k);
+  if(finished&&!state.logs[k])return finished;
+  const dest=prefs.moves[k];
+  if(dest&&state.plan[k]&&!state.plan[dest]&&(!state.logs[dest]||state.logs[dest].flexOrigin===k)&&!state.logs[k])return dest;
+  return '';
+ }
+ function origin(k){return state.logs[k]?.flexOrigin||Object.keys(prefs.moves).find(x=>moved(x)===k)||k}
+ const rest=title=>({title,type:'Récupération',note:'Aucune séance à lancer ce jour.',ex:[]});
+ function resolve(k){
+  if(state.logs[k]?.flexSession)return state.logs[k].flexSession;
+  if(state.logs[k])return state.plan[k];
+  const src=origin(k),s=state.plan[src];
+  if(away(k))return rest('Indisponible');
+  if(moved(k))return rest('Séance déplacée au '+label(moved(k)));
+  if(!s)return null;
+  let v=prefs.home[src]?homeSession(s):s;
+  return src===k?v:{...v,note:'Report du '+label(src)+'. '+v.note};
+ }
+ const dates=()=>[...new Set([...Object.keys(state.plan),...Object.values(prefs.moves),...Object.keys(state.logs)])].sort();
+ const intense=s=>!!s?.ex?.length&&(/seuil|fractionn|intervall|tempo|vitesse|côtes|test |simulation|enchaînement|force|course agora|rappel d.allure/i.test(s.title)||s.ex.some(e=>/sled|squat|lunges|fentes|wall balls|burpee/i.test(e[0])));
+ function problem(from,to){
+  if(!ok(to)||(to<today()&&to!==origin(from)))return 'Choisis une date à partir d’aujourd’hui.';
+  if(from===to)return 'Choisis un autre jour.';
+  if(booked(from)||!state.plan[origin(from)]?.ex?.length||moved(from))return 'Séance indisponible ou déjà enregistrée.';
+  if(origin(from)==='2027-05-30')return 'La date de compétition reste fixe.';
+  if(to===origin(from)&&from!==to)return '';
+  if(away(to))return 'Ce jour est indisponible.';
+  if(booked(to)||origin(to)!==to||(state.plan[to]&&to!==origin(from)))return 'Cette date contient déjà une séance ou un bilan.';
+  if(intense(state.plan[origin(from)])){
+   const near=[shift(to,-1),shift(to,1)].find(k=>k!==from&&intense(session(k)));
+   if(near)return 'Jambes déjà sollicitées le '+label(near)+' · '+session(near).title+'.';
+  }
+  return '';
+ }
+ function suggest(from){
+  let first=from<today()?today():shift(from,1);
+  for(const a of prefs.away.slice().sort((x,y)=>x.start.localeCompare(y.start)))if(a.start<=first&&first<=a.end)first=shift(a.end,1);
+  for(let n=0;n<90;n++){const d=shift(first,n);if(d!==origin(from)&&!problem(from,d))return d}
+  return '';
+ }
+ function locked(){
+  if(hrTracking)return 'Termine la séance en cours avant de modifier le planning.';
+  if(dirty)return 'Enregistre d’abord ton bilan en cours.';
+  if(!key||key!==account())return 'Rouvre le planning dans ton compte.';
+  return '';
+ }
+ function warn(msg){const out=$('fx-alert');out.textContent=msg;out.scrollIntoView({block:'nearest'})}
+ function commit(next,k,msg){
+  const reason=locked();if(reason)return warn(reason);
+  try{
+   const current=JSON.parse(localStorage.getItem(key)||'null')||empty();
+   if(JSON.stringify(current)!==JSON.stringify(prefs)){load();draw();return warn('Planning modifié ailleurs. Vérifie les dates puis réessaie.')}
+   localStorage.setItem(key,JSON.stringify(next));
+  }catch{return warn('Impossible d’enregistrer sur cet appareil.')}
+  prefs=next;selected=k;render();panel.open=true;warn(msg);
+ }
+ function move(from,to){
+  const issue=problem(from,to);if(issue)return warn(issue);
+  const next=structuredClone(prefs),src=origin(from);
+  if(to===src)delete next.moves[src];else next.moves[src]=to;
+  commit(next,to,(to===src?'Date initiale rétablie · ':'Séance déplacée au ')+label(to)+'.'+(away(to)?' Indisponibilité conservée.':''));
+ }
+ function draw(){
+  shortcut.textContent='Organiser mon planning';
+  const k=selected,src=origin(k),base=state.plan[src],pending=dates().filter(d=>!booked(d)&&!moved(d)&&state.plan[origin(d)]?.ex?.length&&(away(d)||d<today())&&origin(d)!=='2027-05-30');
+  if(pending.length)shortcut.textContent+=' · '+pending.length+' à revoir';
+  const editable=base?.ex?.length&&!booked(k)&&!moved(k)&&src!=='2027-05-30';
+  const proposed=editable?suggest(k):'';
+  const dateInput=(id,v)=>'<input type="date" id="fx-'+id+'" value="'+v+'" min="'+today()+'">';
+  const button=(a,title,primary=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'" data-fx="'+a+'">'+safe(title)+'</button>';
+  panel.innerHTML=`<summary>Organiser mon planning${pending.length?' · '+pending.length+' à revoir':''}</summary>
+  <div class="fx-inner"><div role="status" id="fx-alert"></div>
+  ${editable?`<strong>${safe(base.title)}</strong><p class="small">${src!==k?'Date initiale · '+label(src):label(k)}</p>
+  <label>${k<today()||away(k)?'Reporter au':'Déplacer au'}${dateInput('to',proposed)}</label>
+  <div id="fx-check" class="small"></div><div class="fx-row">${button('move','Valider la date',true)}${src!==k?button('undo','Date initiale'):''}</div>
+  <h3>Lieu · ${prefs.home[src]?'Maison':'Salle ou extérieur'}</h3>
+  <p class="small">Maison · barre, banc, haltères jusqu’à 22,5 kg, sandbag 25 kg, wall ball et elliptique. Course à pied en extérieur.</p>
+  ${button('place',prefs.home[src]?'Revenir en salle ou en extérieur':'Adapter à la maison')}`:
+  moved(k)?button('visit:'+moved(k),'Voir la séance du '+label(moved(k))):booked(k)?'<p>Bilan ou séance en cours · date protégée.</p>':''}
+  <h3>Indisponibilités et vacances</h3><div class="fx-dates"><label>Du${dateInput('start',k<today()?today():k)}</label><label>Au inclus${dateInput('end',k<today()?today():k)}</label></div>
+  ${button('away','Ajouter la période')}
+  ${prefs.away.map((a,i)=>'<div class="fx-line">'+label(a.start)+' → '+label(a.end)+button('remove:'+i,'Retirer')+'</div>').join('')}
+  <h3>Séances à reprogrammer</h3><p class="small">Séances sans bilan ou pendant une absence. Aucun report automatique.</p>
+  ${pending.map(d=>'<div class="fx-line"><span>'+label(d)+' · '+safe(state.plan[origin(d)].title)+'</span>'+button('visit:'+d,'Choisir')+'</div>').join('')||'<p class="small">Aucune séance en attente.</p>'}
+  <p class="small">Les aménagements restent sur cet appareil. Les bilans enregistrés conservent les exercices réalisés. Les dates proposées évitent deux jours exigeants de suite pour les jambes.</p></div>`;
+  if(editable){
+   const input=$('fx-to');
+   input.oninput=()=>{const err=problem(k,input.value);$('fx-check').textContent=err||(input.value===proposed?'Premier créneau compatible · ':'Créneau disponible · ')+label(input.value);panel.querySelector('[data-fx="move"]').disabled=!!err};
+   input.oninput();
+  }
+  $('fx-start').onchange=()=>{if($('fx-end').value<$('fx-start').value)$('fx-end').value=$('fx-start').value};
+  panel.onclick=e=>{
+   const a=e.target.closest('[data-fx]')?.dataset.fx;if(!a)return;
+   if(locked())return warn(locked());
+   if(a.startsWith('visit:')){selected=a.slice(6);render();panel.open=true;panel.scrollIntoView({block:'start'});return}
+   if(a==='move'||a==='undo')return move(k,a==='undo'?src:$('fx-to').value);
+   const next=structuredClone(prefs);
+   if(a==='place'){
+    if(next.home[src])delete next.home[src];else next.home[src]=true;
+    return commit(next,k,next.home[src]?'Variante maison appliquée.':'Séance initiale rétablie.');
+   }
+   if(a==='away'){
+    const start=$('fx-start').value,end=$('fx-end').value;
+    if(!ok(start)||!ok(end)||start<today()||start>end)return warn('Vérifie les deux dates.');
+    if(start<='2027-05-30'&&end>='2027-05-30')return warn('La période inclut la compétition du 30 mai. Sépare les dates autour de la course.');
+    if(prefs.away.some(a=>a.start<=end&&start<=a.end))return warn('Cette période chevauche une absence déjà saisie.');
+    next.away.push({start,end});return commit(next,start,'Période ajoutée. Les bilans existants sont conservés.');
+   }
+   if(a.startsWith('remove:')){
+    const i=Number(a.slice(7));next.away.splice(i,1);
+    return commit(next,k,'Période retirée. Les séances déjà déplacées gardent leur nouvelle date.');
+   }
+  };
+ }
+ function bindDays(){
+  document.querySelectorAll('#days .day').forEach(b=>{
+   const k=b.dataset.date;b.dataset.away=String(away(k)&&!booked(k));
+   b.draggable=!!session(k).ex.length&&!booked(k)&&origin(k)!=='2027-05-30';
+   b.ondragstart=e=>{drag=k;e.dataTransfer.setData('text/plain',k)};
+   b.ondragend=()=>drag='';
+   b.ondragover=e=>{if(drag)e.preventDefault()};
+   b.ondrop=e=>{if(!drag)return;e.preventDefault();const from=drag;drag='';panel.open=true;if(locked())return warn(locked());move(from,k)};
+  });
+ }
+ load();flexPlan={resolve,dates,away,origin,draw,bindDays,moved,changed:k=>!!(prefs.home[origin(k)]||origin(k)!==k),reset:()=>dirty=false};
+ $('session-feedback').addEventListener('input',()=>dirty=true);
+ $('save').addEventListener('click',()=>dirty=false);
+ new MutationObserver(()=>{if(key!==account()){load();render()}}).observe($('login-gate'),{attributes:true,attributeFilter:['class']});
+ render();
 })();
 </script>
 </body></html>
