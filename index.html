@@ -865,7 +865,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
 body:has(#login-gate.hide) {background:#0b100f}
 body:has(#login-gate.hide):has(.mph) header {display:none}
 main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width:1060px;padding:0 16px calc(105px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
-.mph>.tabs,.mph>.footer,.mph:not(.home) #dash,.mph.home #page-plan,.mph.progress #page-profile,#login-gate:not(.hide)~main #dock{display:none}
+.mph>.tabs,.mph>.footer,.mph:not(.home) #dash,.mph.home #page-plan,.mph.mph-progress-view #page-profile,#login-gate:not(.hide)~main #dock{display:none}
 .mph .panel{border-radius:20px;box-shadow:0 6px 18px #0001}
 .mph .btn{min-height:44px;border-radius:13px}
 .mph button:focus-visible{outline:2px solid white;outline-offset:2px}
@@ -991,7 +991,7 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
    <button class="link" data-stats>Voir ma progression →</button></article></div>`;
  }
  function mark(view){
-  main.classList.toggle('home',view==='home');main.classList.toggle('progress',view==='progress');
+  main.classList.toggle('home',view==='home');main.classList.toggle('mph-progress-view',view==='progress');
   $('stamp').textContent=short(today());
   for(const el of $('dock').children)if(el.dataset.view===view)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
