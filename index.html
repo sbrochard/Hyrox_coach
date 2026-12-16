@@ -424,7 +424,7 @@ function renderRunningMode(s,log){
  updateRunningSpeed();
 }
 $('run-terrain').addEventListener('change',()=>{localStorage.setItem('hyrox-running-terrain',$('run-terrain').value);if(state.logs[selected]){state.logs[selected].terrain=$('run-terrain').value;persist()}render()});
-function collect(){let log={...flexHistory(selected),...(state.logs[selected]?.raceResult?{raceResult:state.logs[selected].raceResult}:{}),completedBlocks:state.logs[selected]?.completedBlocks||[],hr:(hrTrackedDate===selected&&hrFinished)||state.logs[selected]?.hr||null,ex:[],duration:$('duration').value,distance:$('distance').value,terrain:$('run-terrain').value,fatigue:$('fatigue').value,overall:$('overall').value,complete:$('complete').checked,updated:new Date().toISOString()};document.querySelectorAll('[data-ex]').forEach(el=>{let i=Number(el.dataset.ex);log.ex[i]||={};log.ex[i][el.dataset.field]=el.type==='checkbox'?el.checked:el.value});return log}function report(){let s=session(selected),l=collect();const a=reviewSession(selected,l);return `Séance ${selected} — ${s.title}\n`+s.ex.map((e,i)=>{let x=l.ex[i]||{};return `${i+1}. ${e[0]} : prévu ${e[1]} ${e[2]}; réalisé ${x.reps||'non indiqué'}; charge/allure ${x.load||'non indiquée'}; RPE ${x.rpe||'?'}; ${x.comment||''}`}).join('\n')+`\nDurée : ${l.duration||'?'} min\nDistance : ${l.distance||'?'} km\nFatigue : ${l.fatigue||'?'} /10\nBilan : ${l.overall||'non indiqué'}`+(l.complete?'\n'+[a.checked?a.matched+' / '+a.checked+' cibles évaluées atteintes':'',...a.deltas,a.zones?'Temps estimés · '+a.zones.bins.map((n,i)=>'Z'+(i+1)+' '+hrClock(Math.round(n))).join(' · '):'',...a.tips].filter(Boolean).join('\n'):'')}function renderHistory(){let keys=Object.keys(state.logs).sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>{let l=state.logs[k];return `<div class="history-item"><span class="badge">${safe(k)}</span> — ${safe(session(k).title)}<br><span class="small">${l.complete?'✓ Terminée':'Brouillon'} · RPE/fatigue ${safe(l.fatigue||'—')} · ${safe(l.distance||'0')} km</span> <button class="btn" data-open="${k}">Voir</button></div>`}).join(''):'<div class="empty">Aucune séance enregistrée.</div>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selected=b.dataset.open;show('plan');render()});let finished=keys.filter(k=>state.logs[k].complete).length,km=keys.reduce((a,k)=>a+(Number(String(state.logs[k].distance||0).replace(',','.'))||0),0);$('indicators').innerHTML=`<div class="statgrid"><div class="stat"><b>${finished}</b><span>Séances validées</span></div><div class="stat"><b>${km.toFixed(1)}</b><span>Km consignés</span></div><div class="stat"><b>${keys.length}</b><span>Jours renseignés</span></div></div>`}
+function collect(){let log={...flexHistory(selected),...(state.logs[selected]?.garmin?{garmin:state.logs[selected].garmin}:{}),...(state.logs[selected]?.raceResult?{raceResult:state.logs[selected].raceResult}:{}),completedBlocks:state.logs[selected]?.completedBlocks||[],hr:(hrTrackedDate===selected&&hrFinished)||state.logs[selected]?.hr||null,ex:[],duration:$('duration').value,distance:$('distance').value,terrain:$('run-terrain').value,fatigue:$('fatigue').value,overall:$('overall').value,complete:$('complete').checked,updated:new Date().toISOString()};document.querySelectorAll('[data-ex]').forEach(el=>{let i=Number(el.dataset.ex);log.ex[i]||={};log.ex[i][el.dataset.field]=el.type==='checkbox'?el.checked:el.value});return log}function report(){let s=session(selected),l=collect();const a=reviewSession(selected,l);return `Séance ${selected} — ${s.title}\n`+s.ex.map((e,i)=>{let x=l.ex[i]||{};return `${i+1}. ${e[0]} : prévu ${e[1]} ${e[2]}; réalisé ${x.reps||'non indiqué'}; charge/allure ${x.load||'non indiquée'}; RPE ${x.rpe||'?'}; ${x.comment||''}`}).join('\n')+`\nDurée : ${l.duration||'?'} min\nDistance : ${l.distance||'?'} km\nFatigue : ${l.fatigue||'?'} /10\nBilan : ${l.overall||'non indiqué'}`+(l.complete?'\n'+[a.checked?a.matched+' / '+a.checked+' cibles évaluées atteintes':'',...a.deltas,a.zones?'Temps estimés · '+a.zones.bins.map((n,i)=>'Z'+(i+1)+' '+hrClock(Math.round(n))).join(' · '):'',...a.tips].filter(Boolean).join('\n'):'')}function renderHistory(){let keys=Object.keys(state.logs).sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>{let l=state.logs[k];return `<div class="history-item"><span class="badge">${safe(k)}</span> — ${safe(session(k).title)}<br><span class="small">${l.complete?'✓ Terminée':'Brouillon'} · RPE/fatigue ${safe(l.fatigue||'—')} · ${safe(l.distance||'0')} km</span> <button class="btn" data-open="${k}">Voir</button></div>`}).join(''):'<div class="empty">Aucune séance enregistrée.</div>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selected=b.dataset.open;show('plan');render()});let finished=keys.filter(k=>state.logs[k].complete).length,km=keys.reduce((a,k)=>a+(Number(String(state.logs[k].distance||0).replace(',','.'))||0),0);$('indicators').innerHTML=`<div class="statgrid"><div class="stat"><b>${finished}</b><span>Séances validées</span></div><div class="stat"><b>${km.toFixed(1)}</b><span>Km consignés</span></div><div class="stat"><b>${keys.length}</b><span>Jours renseignés</span></div></div>`}
 function progressNum(v){const n=Number(String(v??'').replace(',','.'));return Number.isFinite(n)?n:NaN}
 function progressLoad(v){const t=String(v??'').toLowerCase().replace(',','.');const m=t.match(/(?:[2x×]\s*)?(\d+(?:\.\d+)?)\s*kg/);return m?Number(m[1]):NaN}
 function progressPace(v){const t=String(v??'');const m=t.match(/(\d{1,2}):(\d{2})\s*(?:min\/km|\/km)/i);return m?Number(m[1])*60+Number(m[2]):NaN}
@@ -1973,6 +1973,184 @@ body:has(#wk-dialog[open]){overflow:hidden}
    download();id('status').textContent='Partage direct indisponible. Ajoute le PNG téléchargé à ta story Instagram.';
   }catch(e){if(e.name!=='AbortError')id('status').textContent='Utilise « Enregistrer le PNG » pour ajouter l’image à ta story.'}
  };
+})();
+</script>
+<style>
+#gc-panel{background:linear-gradient(145deg,#172e2b,#141e1a 380px);scroll-margin-top:14px}
+#gc-panel h2{margin:5px 0}
+#gc-panel .gc-list>div{border-top:1px solid #354742;padding:14px 0;overflow-wrap:anywhere}
+#gc-panel .gc-flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+#gc-panel small,#gc-card small{display:block;color:#b6c8c0;margin:6px 0;line-height:1.45}
+#gc-panel .gc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:7px;margin:12px 0}
+#gc-panel .gc-stats div{padding:10px;background:#0e1916;border-radius:12px}
+#gc-panel .gc-stats strong{color:#89deee;font-size:19px}
+#gc-panel .btn{font-size:14px}
+#gc-panel [hidden],#gc-card[hidden]{display:none!important}
+#gc-panel input[type=checkbox]{width:19px;height:19px;accent-color:var(--lime);flex:none}
+#gc-panel label{display:flex;align-items:flex-start;gap:10px;line-height:1.5;color:#dfece7;margin-top:12px}
+#gc-panel details{padding:10px 0}
+#gc-panel summary{cursor:pointer;font-weight:650}
+#gc-panel .gc-spark{display:block;width:100%;height:90px;background:#0c1814;border-radius:12px}
+#gc-panel #gc-msg{font-size:14px;line-height:1.45;color:#d8f6cd}
+#gc-card{display:block;text-align:left;width:100%;padding:14px 16px;border:1px solid #325049;color:#a6e6fa;background:#122420;border-radius:15px}
+</style>
+<script>
+(()=>{
+ const by=id=>document.getElementById('gc-'+id);
+ const panel=document.createElement('section');panel.id='gc-panel';panel.className='panel';
+ $('page-settings').prepend(panel);
+ panel.innerHTML=`<div class="eyebrow">MES ACTIVITÉS · 14 JOURS</div>
+ <div class="gc-flex"><h2>Garmin Connect</h2><button class="btn primary" id="gc-sync" type="button">Synchroniser</button></div>
+ <p role="status" id="gc-msg">En attente de connexion.</p>
+ <div id="gc-content" hidden>
+ <div id="gc-well"></div>
+ <label><input id="gc-auto" type="checkbox">Compléter automatiquement les séances vides de running et de musculation</label>
+ <small>Uniquement si une seule activité du jour correspond au sport prévu. Les séances HYROX et les bilans existants demandent ta validation. Les données associées rejoignent ton journal synchronisé.</small>
+ <h3 style="margin-top:20px">Activités de la montre</h3><div class="gc-list" id="gc-activities"></div>
+ <small>Les activités récentes sont récupérées à l’ouverture de l’appli et au retour au premier plan. La montre doit d’abord avoir synchronisé avec Garmin Connect. Les données de sommeil restent dans cet écran.</small></div>`;
+ let owner='',busy=false,data=null,last=0,dirty=false,revision=0;
+ const kind=t=>/running|run$|treadmill/i.test(t)?'Running':/strength_training|strength$/i.test(t)?'Musculation':/cycling|biking/i.test(t)?'Vélo':/walking/i.test(t)?'Marche':/swimming/i.test(t)?'Natation':/elliptical/i.test(t)?'Elliptique':/rowing/i.test(t)?'Rameur':/hiit|cardio|fitness/i.test(t)?'Cardio':t.replaceAll('_',' ');
+ const format=k=>fmt(date(k),{weekday:'short',day:'numeric',month:'short'});
+ const msg=t=>by('msg').textContent=t;
+ const id=()=>cloudSession?.user?.id||'';
+ const active=()=>id()&&id()===owner&&$('login-gate').classList.contains('hide');
+ const autoKey=()=> 'mph-garmin-auto-v1-'+owner;
+ const errors={missing_key:'Le secret Garmin est absent du projet Ma Prog Hybrid.',invalid_key:'Garmin refuse la clé ou le jeton. Vérifie la date d’expiration de la clé.',limit:'Limite Garmin atteinte. Réessaie dans quelques minutes.',session:'Session à actualiser. Rouvre Ma Prog Hybrid.',private:'Cette intégration est réservée au profil propriétaire.',token_failed:'Garmin n’a pas délivré de jeton. Vérifie la clé personnelle.',large:'Fichier trop volumineux.',unavailable:'Garmin indisponible. Réessaie après la synchronisation de la montre.'};
+ async function api(body){
+  const turn=revision;
+  if(!active()||cloudSyncBusy)throw Error('Synchronisation du journal en cours. Réessaie dans quelques secondes.');
+  const token=await cloudToken().catch(()=>{throw Error(errors.session)});
+  if(turn!==revision||!active())throw Error(errors.session);
+  const resp=await fetch(CLOUD_URL+'/functions/v1/mph-garmin',{method:'POST',headers:{apikey:CLOUD_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body),signal:AbortSignal.timeout(35000)});
+  const result=await resp.json().catch(()=>({}));
+  if(turn!==revision||!active())throw Error(errors.session);
+  if(!resp.ok||result.error)throw Error(errors[result.error]||(resp.status===401?errors.session:errors.unavailable));
+  return result;
+ }
+ function stateFor(a){
+  const d=a.date,s=session(d),l=state.logs[d],type=kind(a.kind);
+  const linked=Object.values(state.logs).some(x=>x.garmin?.id===a.id);
+  if(linked)return 'Associée';
+  if(l?.raceResult||l?.garmin)return 'Bilan protégé';
+  if(!s.ex?.length||/indisponible/i.test(s.title))return 'Sans séance prévue';
+  if(l)return 'Bilan existant';
+  if(deletedLogs()[d])return 'À vérifier';
+  if(data.activities.filter(x=>x.date===d).length!==1)return 'Plusieurs activités';
+  if((type==='Running'&&s.type==='Running'||type==='Musculation'&&s.type==='BODY')&&a.seconds>=600&&!/test|simulation|compétition/i.test(s.title))return 'Correspondance';
+  return 'À vérifier';
+ }
+ function combine(a,l,trace){
+  const isRun=kind(a.kind)==='Running',dist=isRun&&a.meters?String(Math.round(a.meters/10)/100):'';
+  const hr={...(l.hr||{})};
+  if(!hr.trace?.length&&trace?.length){
+   hr.trace=trace;hr.source='Garmin Connect';hr.samples=trace.length;
+   hr.zoneMax=hr.zoneMax||reviewNumber(localStorage.getItem('hyrox-hrmax'));
+  }
+  if(!hr.avg&&a.avg)hr.avg=Math.round(a.avg);
+  if(!hr.max&&a.max)hr.max=Math.round(a.max);
+  if(!hr.durationSeconds&&!reviewNumber(l.duration))hr.durationSeconds=a.seconds;
+  if(!hr.source)hr.source='Garmin Connect';
+  return {...l,...flexHistory(a.date),garmin:{id:a.id,seconds:a.seconds,meters:a.meters,kind:a.kind,avg:a.avg,max:a.max},complete:true,ex:l.ex||[],hr,
+   terrain:l.terrain||(isRun?(/treadmill/.test(a.kind)?'treadmill':'outdoor'):''),
+   duration:reviewNumber(l.duration)?l.duration:String(Math.round(a.seconds/6)/10),distance:reviewNumber(l.distance)?l.distance:dist,updated:new Date().toISOString()};
+ }
+ function quick(){
+  const slot=document.querySelector('#dash .weekline')?.closest('article');if(!slot)return;
+  let btn=by('card');
+  if(!active()||!data){btn?.remove();return}
+  if(!btn){btn=document.createElement('button');btn.id='gc-card';slot.after(btn)}
+  const w=data.wellness;
+  btn.innerHTML='<strong>Garmin Connect →</strong><small>'+data.activities.length+' activité(s) sur 14 jours'+(w.sleep?' · Sommeil '+sleep(w.sleep):'')+(w.rest?' · Repos '+w.rest+' bpm':'')+'</small>';
+  btn.onclick=()=>{$('tab-profile').click();$('profile-settings').click();panel.scrollIntoView()};
+ }
+ const sleep=n=>Math.floor(n/3600)+' h '+String(Math.floor(n/60)%60).padStart(2,'0');
+ function paint(){
+  by('content').hidden=!data||!active();quick();
+  if(by('content').hidden)return;
+  const w=data.wellness;
+  const stats=[['Sommeil',w.sleep?sleep(w.sleep):null],['Score sommeil',w.score?w.score+'/100':null],['FC au repos',w.rest?w.rest+' bpm':null],[w.peak?'Body Battery max':'Body Battery',w.battery?w.battery+'/100':null],['Stress moyen',w.stress],['Pas',w.steps]].filter(x=>x[1]);
+  by('well').innerHTML='<strong>'+format(data.date)+'</strong><div class="gc-stats">'+stats.map(([n,v])=>'<div><small>'+n+'</small><strong>'+safe(v)+'</strong></div>').join('')+'</div>'+(stats.length?'':'<small>Aucune donnée de récupération disponible aujourd’hui.</small>');
+  by('activities').innerHTML=data.activities.map((a,i)=>{
+   const status=stateFor(a),run=kind(a.kind)==='Running',can=['Bilan existant','Correspondance','Plusieurs activités','À vérifier'].includes(status);
+   return '<div><strong>'+safe(kind(a.kind))+' · '+format(a.date)+' '+safe(a.time)+'</strong><small>'+[hrClock(a.seconds),a.meters?reviewFormat(a.meters/1000)+' km':'',run&&a.meters?reviewPace(a.seconds*1000/a.meters):'',a.avg?Math.round(a.avg)+' bpm':''].filter(Boolean).join(' · ')+'</small><small>'+status+(can?' · '+safe(session(a.date).title):'')+'</small><div class="gc-flex">'+(can?'<button class="btn" data-link="'+i+'">Associer au bilan</button>':'')+'<button class="btn" data-curve="'+i+'">Courbe cardio</button></div><div id="gc-trace-'+i+'"></div></div>';
+  }).join('')||'<p>Aucune activité sur cette période.</p>';
+ }
+ function setBusy(v){busy=v;by('sync').disabled=v;by('sync').textContent=v?'Patiente…':'Synchroniser';by('auto').disabled=v}
+ async function link(a,auto){
+  const turn=revision,d=a.date,old=state.logs[d],initial=JSON.stringify(old),s=session(d),status=stateFor(a);
+  if(hrTracking||dirty||cloudSyncBusy||!active())return false;
+  if(auto&&status!=='Correspondance'||!['Correspondance','Bilan existant','Plusieurs activités','À vérifier'].includes(status))return false;
+  if(!auto&&!confirm('Associer '+kind(a.kind)+' du '+format(d)+' à « '+s.title+' » et valider cette séance ? Les champs déjà renseignés sont conservés.'))return false;
+  let trace=[];
+  if(!old?.hr?.trace?.length)try{trace=(await api({activityId:a.id})).trace||[]}catch{}
+  if(turn!==revision||hrTracking||dirty||cloudSyncBusy||!active()||JSON.stringify(state.logs[d])!==initial||stateFor(a)!==status||s.title!==session(d).title)return false;
+  const updated=combine(a,old||{},trace);
+  state.logs[d]=updated;
+  try{persist()}catch(e){if(old)state.logs[d]=old;else delete state.logs[d];throw Error('Stockage local insuffisant.')}
+  clearDeletedLog(d);
+  if(hrTrackedDate===d&&hrFinished)hrFinished=updated.hr;
+  render();return true;
+ }
+ async function refresh(manual=false){
+  if(!active()||busy||hrTracking||cloudSyncBusy){
+   if(manual&&!busy)msg(hrTracking?'Termine ta séance avant la synchronisation.':!active()?errors.session:'Synchronisation du journal en cours. Réessaie dans quelques secondes.');
+   return;
+  }
+  if(!manual&&Date.now()-last<900000)return;
+  const turn=revision;setBusy(true);msg('Lecture de Garmin Connect…');
+  try{
+   const fresh=await api({});
+   if(!Array.isArray(fresh.activities)||!fresh.wellness)throw Error(errors.unavailable);
+   data=fresh;last=Date.now();
+   let count=0;
+   if(by('auto').checked&&cloudTracking().user===owner&&cloudTracking().initialized){
+    for(const a of data.activities.filter(a=>a.date===data.date)){
+     if(turn===revision&&await link(a,true))count++;
+    }
+   }
+   if(turn!==revision)return;
+   paint();
+   const partial=['activités','sommeil','récupération'].filter((_,i)=>data.partial?.[i]);
+   msg('Mis à jour à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(count?' · séance du jour associée':'')+(partial.length?' · Indisponible : '+partial.join(', '):''));
+  }catch(e){if(turn===revision){last=Date.now();msg(Object.values(errors).includes(e.message)?e.message:errors.unavailable)}}
+  finally{if(turn===revision)setBusy(false)}
+ }
+ by('activities').onclick=async e=>{
+  const b=e.target.closest('button');if(!b||busy||!data)return;
+  const isLink=b.dataset.link!==undefined,i=Number(b.dataset.link??b.dataset.curve),a=data.activities[i],turn=revision;
+  if(!a)return;
+  if(hrTracking||dirty){msg('Termine et enregistre ta séance avant de continuer.');return}
+  setBusy(true);b.disabled=true;
+  try{
+   if(isLink){
+    if(await link(a,false)){paint();msg('Séance associée au journal.'+(state.logs[a.date]?.hr?.trace?.length?'':' Courbe cardio indisponible.'));panel.scrollIntoView()}else if(turn===revision)msg('Association annulée ou journal en cours de modification.')
+   }else{
+    const t=(await api({activityId:a.id})).trace||[],box=by('trace-'+i);
+    if(t.length<2){box.textContent='Pas de courbe exploitable pour cette activité.';return}
+    const pts=t.filter((_,idx)=>idx%Math.ceil(t.length/500)===0),low=Math.min(...pts.map(x=>x[1])),high=Math.max(...pts.map(x=>x[1]));
+    box.innerHTML='<small>'+low+' – '+high+' bpm · '+hrClock(t.at(-1)[0])+'</small><svg class="gc-spark" viewBox="0 0 320 90" preserveAspectRatio="none" aria-label="Fréquence cardiaque"><polyline fill="none" stroke="#8de5fa" stroke-width="2" points="'+pts.map(([x,v])=>Math.round(x/Math.max(1,t.at(-1)[0])*316+2)+','+Math.round(82-(v-low)/Math.max(1,high-low)*74)).join(' ')+'"/></svg>';
+   }
+  }catch(err){msg(err.message);if(!isLink&&by('trace-'+i))by('trace-'+i).textContent='Courbe indisponible.'}
+  finally{if(turn===revision){setBusy(false);b.disabled=false}}
+ };
+ by('sync').onclick=()=>refresh(true);
+ by('auto').onchange=()=>{localStorage.setItem(autoKey(),by('auto').checked?'1':'0');if(by('auto').checked)refresh(true)};
+ function reset(){
+  if(owner!==id()||!active()){
+   owner=id();revision++;data=null;msg(errors.session);last=0;setBusy(false);
+   by('activities').replaceChildren();by('well').replaceChildren();paint();
+   by('auto').checked=!!owner&&localStorage.getItem(autoKey())==='1';
+  }
+  if(active())setTimeout(function start(n=0){if(active()&&cloudSyncBusy&&n<6)setTimeout(()=>start(n+1),2000);else refresh()},1200);
+ }
+ $('session-feedback').addEventListener('input',()=>dirty=true);
+ $('save').addEventListener('click',()=>dirty=false);
+ new MutationObserver(quick).observe($('dash'),{childList:true});
+ new MutationObserver(reset).observe($('login-gate'),{attributes:true,attributeFilter:['class']});
+ new MutationObserver(()=>{if(!$('page-settings').classList.contains('hide'))refresh()}).observe($('page-settings'),{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>refresh(),2000)});
+ setInterval(()=>{if(!document.hidden&&active()&&navigator.onLine)refresh()},60000);
+ reset();
 })();
 </script>
 </body></html>
