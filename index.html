@@ -525,6 +525,7 @@ function hrOnValue(event){
  const d=event.target.value;if(d.byteLength<2)return;
  const flags=d.getUint8(0),bpm=(flags&1)?(d.byteLength>=3?d.getUint16(1,true):0):d.getUint8(1);
  if(bpm<25||bpm>240)return;hrLastBpm=bpm;
+ window.mphMorning?.receive(d,bpm);
  if(hrTracking&&!livePaused)hrSamples.push({t:Date.now()-hrStartAt,bpm});
  hrRefresh();
 }
@@ -535,7 +536,7 @@ async function hrConnect(){
    if(hrDevice&&hrDevice.gatt){await hrDevice.gatt.connect()}
    else{
     hrDevice=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}],optionalServices:['heart_rate']});
-    hrDevice.addEventListener('gattserverdisconnected',()=>{hrCharacteristic=null;hrInfo('Capteur déconnecté ; le chrono continue.');hrRefresh()});
+    hrDevice.addEventListener('gattserverdisconnected',()=>{hrCharacteristic=null;window.mphMorning?.disconnect();hrInfo('Capteur déconnecté ; le chrono continue.');hrRefresh()});
     await hrDevice.gatt.connect();
    }
   }
@@ -1169,7 +1170,7 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
    <h2>${suspended(k)?'Indisponible':rest?'Récupération':safe(s.title)}</h2><p>${safe(s.note)}</p>
    ${rest&&next?'<div class="next-up"><span class="cap">Prochaine séance · '+short(next)+'</span><strong>'+safe(session(next).title)+'</strong></div>':!rest?'<div class="blocks">'+list+'</div>':''}
    <div class="actions">${hrTracking?button(hrTrackedDate,'Reprendre la séance',true):rest?button(next||k,next?'Voir la prochaine séance →':'Voir le planning →',true):button(k,complete?'Consulter mon bilan →':'Préparer ma séance →',true)}</div>
-   </article><article id="mph-morning" hidden aria-live="polite"></article><article class="race"><div class="line"><div><div class="cap">Objectif · 30 mai 2027</div><h3>Agora Race PRO</h3></div><strong>${tag}</strong></div>
+   </article><article id="mph-morning" hidden aria-live="polite"></article><article class="morning"><div class="cap">Récupération du matin</div><h3 style="margin-top:5px">Variabilité cardiaque</h3><button class="link" id="rr-open" type="button">Mesurer ma VFC · 3 min</button></article><article class="race"><div class="line"><div><div class="cap">Objectif · 30 mai 2027</div><h3>Agora Race PRO</h3></div><strong>${tag}</strong></div>
    <div class="track"><div style="width:${Math.min(100,Math.max(0,(161-left)/161*100))}%"></div></div><span class="quiet">${phase}</span></article></div>
    <div><article><div class="line"><h3>Ma semaine</h3><button class="link" data-go="${k}">Planning →</button></div>
    <div class="weekline">${wk.map(x=>dayButton(x,true)).join('')}</div>
@@ -2160,6 +2161,188 @@ body:has(#wk-dialog[open]){overflow:hidden}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>refresh(),2000)});
  setInterval(()=>{if(!document.hidden&&active()&&navigator.onLine)refresh()},60000);
  reset();
+})();
+</script>
+<style>
+#dash .morning{background:linear-gradient(125deg,#153331,#12211e);border-color:#295248}
+#dash .morning .cap,#mph-rr .rr-kicker{color:#90e3d6;font-size:11px;letter-spacing:1.2px;font-weight:800}
+#mph-rr{width:min(94vw,480px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #335347;border-radius:22px;background:#101b17;color:#edf8ee;padding:19px;box-sizing:border-box}
+#mph-rr::backdrop{background:#030908ce}
+#mph-rr h2{margin:8px 0;font-size:23px}
+#mph-rr small,#mph-rr p{display:block;color:#bcd0c6;line-height:1.45;font-size:14px;margin:9px 0}
+#mph-rr .rr-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#mph-rr .rr-line label{flex:1;min-width:120px;font-size:13px}
+#mph-rr select{width:100%;margin-top:5px;padding:10px;background:#182a23;color:white;border:1px solid #385546;border-radius:11px;font-size:16px}
+#mph-rr button{cursor:pointer;min-height:42px}
+#mph-rr button:disabled{opacity:.55}
+#mph-rr [hidden]{display:none!important}
+#rr-box{background:#192d25;border-radius:18px;padding:15px;margin:14px 0}
+#rr-time{font-size:38px;letter-spacing:-1px;font-variant-numeric:tabular-nums;color:var(--lime)}
+#rr-progress{width:100%;height:8px;accent-color:var(--lime)}
+#rr-action{width:100%;margin-top:10px}
+#rr-chart svg{width:100%;display:block}
+#rr-chart{margin-top:8px}
+#rr-chart b{font-size:19px}
+#mph-rr details{margin-top:15px;font-size:14px}
+</style>
+<dialog id="mph-rr" aria-labelledby="rr-label">
+<div class="rr-line"><span class="rr-kicker">RÉCUPÉRATION DU MATIN</span><button type="button" class="btn" id="rr-close">Fermer</button></div>
+<h2 id="rr-label">Variabilité cardiaque</h2>
+<p>Humidifie les électrodes et mets la HRM 200 en mode ouvert (3 clignotements). Allonge-toi au calme avant le café. Respire naturellement et garde cet écran visible.</p>
+<div class="rr-line">
+<label>Sommeil · sur 5<select id="rr-sleep"><option value="">Facultatif</option><option value="1">1 · Très mauvais</option><option value="2">2 · Mauvais</option><option value="3">3 · Moyen</option><option value="4">4 · Bon</option><option value="5">5 · Excellent</option></select></label>
+<label>Fatigue musculaire<select id="rr-fatigue"><option value="">Facultatif</option><option value="0">0/10</option><option value="1">1/10</option><option value="2">2/10</option><option value="3">3/10</option><option value="4">4/10</option><option value="5">5/10</option><option value="6">6/10</option><option value="7">7/10</option><option value="8">8/10</option><option value="9">9/10</option><option value="10">10/10</option></select></label></div>
+<div id="rr-box"><div class="rr-line"><strong id="rr-time">03:00</strong><b id="rr-pulse">— bpm</b></div>
+<progress id="rr-progress" max="180" value="0"></progress>
+<small id="rr-status" role="status">Le chrono démarre dès les premiers intervalles RR.</small>
+<button class="btn primary" type="button" id="rr-action">Lancer le test · 3 min</button></div>
+<div id="rr-result"></div><small id="rr-cloud" role="status"></small>
+<div class="rr-line"><strong>Évolution</strong><select id="rr-period" style="width:auto" aria-label="Période"><option value="7">7 jours</option><option value="28">28 jours</option></select></div>
+<div id="rr-chart"></div>
+<details><summary>Comment lire le résultat ?</summary><p>Le RMSSD mesure les variations entre battements successifs. Le test exige au moins 95 % d’intervalles retenus et un signal couvrant les 3 minutes. Les courbes montrent les jours mesurés.</p><p>Après 7 matins précédents sur les 28 derniers jours, on compare tes valeurs aux médianes personnelles. Une baisse de VFC de plus de 15 %, un pouls en hausse de 5 bpm, une fatigue ≥ 7/10 ou un sommeil ≤ 2/5 invitent à vérifier ton ressenti. Ces repères indicatifs ne suffisent pas à décider de l’entraînement.</p><p>Seuls les résultats et le ressenti sont synchronisés avec ton compte. Un nouveau test valide remplace celui du jour.</p></details>
+</dialog>
+<script>
+(()=>{
+function decodeRR(d){
+ if(!d||d.byteLength<2)return [];
+ const f=d.getUint8(0),start=1+(f&1?2:1)+(f&8?2:0);
+ if(!(f&16)||(f&6)===4||start>=d.byteLength||(d.byteLength-start)%2)return [];
+ const out=[];
+ for(let i=start;i<d.byteLength;i+=2)out.push(d.getUint16(i,true)*1000/1024);
+ return out;
+}
+function median(v){const a=[...v].sort((a,b)=>a-b),i=a.length>>1;return a.length%2?a[i]:(a[i]+a[i-1])/2}
+function scoreRR(v){
+ if(v.length<70||v.length>680)return null;
+ const sum=v.reduce((x,y)=>x+y,0);
+ if(sum<174000||sum>186000)return null;
+ let prev=null,squares=0,pairs=0,count=0,total=0;
+ for(let i=0;i<v.length;i++){
+  const n=v[i],m=median(v.slice(Math.max(0,i-5),i+6));
+  if(n<275||n>2400||Math.abs(n-m)>m*.25){prev=null;continue}
+  count++;total+=n;
+  if(prev!==null){squares+=(n-prev)**2;pairs++}
+  prev=n;
+ }
+ if(count<70||count/v.length<.95||pairs<60||!squares)return null;
+ return {rmssd_ms:Math.round(Math.sqrt(squares/pairs)*10)/10,rest_bpm:Math.round(60000*count/total),quality_pct:Math.round(100*count/v.length),rr_count:count};
+}
+function recoveryHint(row,previous){
+ if(!row)return 'Mesure au réveil, dans les mêmes conditions chaque matin.';
+ const tired=row.muscle_fatigue>=7||(row.sleep_rating!=null&&row.sleep_rating<=2);
+ if(previous.length<7)return (tired?'Ressenti à surveiller. ':'')+'Référence en construction · '+previous.length+'/7 matins précédents.';
+ const ref=median(previous.map(r=>r.rmssd_ms)),bpm=median(previous.map(r=>r.rest_bpm));
+ const low=row.rmssd_ms<ref*.85,high=row.rest_bpm>=bpm+5;
+ return (tired||low||high?'Récupération à surveiller':'Repères habituels')+' · '+[low?'VFC plus basse':'',high?'pouls plus élevé':'',tired?'sommeil ou fatigue à surveiller':'','médianes '+ref.toFixed(1)+' ms et '+bpm+' bpm'].filter(Boolean).join(', ')+'.';
+}
+const rrEl=k=>document.getElementById('rr-'+k),dlg=$('mph-rr'),button=rrEl('action');
+const uid=()=>$('login-gate').classList.contains('hide')?cloudSession?.user?.id||'':'';
+const day=(ago=0)=>{const d=new Date();d.setDate(d.getDate()-ago);return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(d)};
+let account='',history=[],pending=null,run=null,busy=false,version=0,loaded=false;
+const status=t=>rrEl('status').textContent=t;
+const cloud=t=>rrEl('cloud').textContent=t;
+function draw(){
+ const todayRow=(pending?.day===day()?pending:null)||history.find(r=>r.day===day());
+ const previous=history.filter(r=>r.day<day()&&r.day>=day(28));
+ const short=todayRow?todayRow.rmssd_ms+' ms · '+todayRow.rest_bpm+' bpm':'Test de 3 min avec ta ceinture';
+ const tile=$('rr-open');if(tile)tile.textContent=todayRow?'Aujourd’hui · '+short+' →':'Mesurer ma VFC · 3 min';
+ rrEl('result').innerHTML=todayRow?'<strong>Ce matin · '+safe(short)+'</strong><small>'+todayRow.quality_pct+' % retenus · '+todayRow.rr_count+' intervalles</small>':'';
+ rrEl('result').innerHTML+='<p>'+safe(recoveryHint(todayRow,previous))+'</p>';
+ if(!run)button.textContent=pending?'Réessayer l’enregistrement':todayRow?'Refaire le test':'Lancer le test · 3 min';
+ const days=+rrEl('period').value,points=Array.from({length:days},(_,i)=>history.find(r=>r.day===day(days-i-1)));
+ const n=points.filter(Boolean).length;
+ function graph(key,label,color){
+  const values=points.filter(Boolean).map(r=>Number(r[key])),lo=Math.min(...values),hi=Math.max(...values);
+  const x=i=>6+288*i/(days-1),y=r=>hi===lo?36:64-56*(r[key]-lo)/(hi-lo);
+  const svg=points.map((r,i)=>!r?'':(points[i-1]?'<line x1="'+x(i-1)+'" y1="'+y(points[i-1])+'" x2="'+x(i)+'" y2="'+y(r)+'" stroke="'+color+'" stroke-width="2"/>':'')+'<circle cx="'+x(i)+'" cy="'+y(r)+'" r="3" fill="'+color+'"><title>'+safe(r.day)+' · '+Number(r[key])+'</title></circle>').join('');
+  return '<small>'+label+' · '+lo+' à '+hi+'</small><svg viewBox="0 0 300 74" role="img" aria-label="'+label+'"><path stroke="#30483f" d="M5 8H295 M5 36H295 M5 64H295"/>'+svg+'</svg>';
+ }
+ rrEl('chart').innerHTML=n?graph('rmssd_ms','VFC · RMSSD (ms)','#b9fc59')+graph('rest_bpm','FC au repos (bpm)','#89deee')+'<div class="rr-line"><small>'+day(days-1).slice(5).split('-').reverse().join('/')+'</small><small>'+n+' mesure(s)</small><small>Aujourd’hui</small></div>':'<small>Aucune mesure synchronisée sur cette période.</small>';
+}
+async function sync(save=false){
+ if(!account||uid()!==account||busy||run)return;
+ const turn=version,row=save?pending:null;
+ busy=true;button.disabled=true;cloud(row?'Enregistrement…':'Lecture des mesures…');
+ try{
+  for(let i=0;cloudSyncBusy&&i<20;i++)await new Promise(r=>setTimeout(r,250));
+  if(turn!==version||uid()!==account)return;
+  if(cloudSyncBusy)throw Error();
+  const token=await cloudToken();
+  if(turn!==version||uid()!==account)return;
+  const path='/rest/v1/mph_morning_hrv';
+  const data=await cloudRequest(path+(row?'?on_conflict=user_id,day':'?user_id=eq.'+account+'&day=gte.'+day(28)+'&order=day.desc'),row?'POST':'GET',row,token,row?{Prefer:'resolution=merge-duplicates,return=representation'}:{});
+  if(turn!==version||uid()!==account)return;
+  if(!Array.isArray(data)||row&&data[0]?.day!==row.day)throw Error();
+  if(row){history=[data[0],...history.filter(x=>x.day!==row.day)];pending=null;cloud('Enregistré dans Ma Prog Hybrid.')}
+  else{history=data;loaded=true;cloud('')}
+ }catch{if(turn===version)cloud(row?'Non enregistré. Garde cette page ouverte et réessaie.':'Historique indisponible. Rouvre le test pour réessayer.')}
+ finally{if(turn===version){busy=false;button.disabled=!loaded&&!pending;draw()}}
+}
+function stop(message){
+ const r=run;if(!r)return;
+ run=null;clearInterval(r.timer);r.lock?.release().catch(()=>{});
+ rrEl('sleep').disabled=rrEl('fatigue').disabled=false;
+ status(message);draw();
+}
+function finish(){
+ const r=run,score=scoreRR(r.values);
+ if(!score||r.user!==uid()||r.day!==day())return stop('Mesure non retenue. Vérifie le contact des électrodes et recommence au calme.');
+ pending={user_id:r.user,day:r.day,measured_at:new Date().toISOString(),...score,sleep_rating:rrEl('sleep').value?+rrEl('sleep').value:null,muscle_fatigue:rrEl('fatigue').value!==''?+rrEl('fatigue').value:null};
+ stop('Mesure terminée.');sync(true);
+}
+function tick(){
+ if(!run)return;
+ const now=performance.now();
+ if(!run.start){if(now-run.wait>15000)stop('Aucun intervalle RR reçu. Vérifie le mode ouvert de la HRM 200 et le contact avec la peau.');return}
+ if(now-run.last>5500||now-run.start>184000)return stop('Signal interrompu. Relance le test.');
+ const elapsed=Math.min(180,Math.floor((now-run.start)/1000));
+ rrEl('progress').value=elapsed;rrEl('time').textContent=hrClock(180-elapsed).slice(3);
+ if(elapsed>=180)finish();
+}
+function receive(d,bpm){
+ if(!run||!run.timer)return;
+ rrEl('pulse').textContent=bpm+' bpm';
+ if((d.getUint8(0)&6)===4&&run.start)return stop('Contact perdu. Ajuste la ceinture et relance le test.');const v=decodeRR(d);if(!v.length)return;
+ const now=performance.now();
+ if(!run.start){run.start=run.last=now;status('Mesure en cours · reste immobile et respire naturellement.');return}
+ if(now-run.last>5500)return stop('Signal interrompu. Relance le test.');
+ run.last=now;run.values.push(...v);tick();
+}
+async function start(){
+ if(run)return stop('Test annulé.');
+ if(pending)return sync(true);
+ if(busy||!loaded||!account||uid()!==account)return;
+ if(hrTracking)return status('Termine ta séance avant la mesure.');
+ if(history.some(r=>r.day===day())&&!confirm('Remplacer la mesure du jour si ce test est valide ?'))return;
+ const r=run={user:account,day:day(),values:[]};
+ rrEl('sleep').disabled=rrEl('fatigue').disabled=true;
+ button.textContent='Annuler le test';rrEl('time').textContent='03:00';rrEl('pulse').textContent='— bpm';rrEl('progress').value=0;
+ cloud('');status('Connexion à la ceinture…');
+ if(!hrCharacteristic||!hrDevice?.gatt?.connected){
+  const ok=await hrConnect();if(run!==r)return;
+  if(document.hidden)return stop('Garde la page visible et relance le test.');if(!ok)return stop('Connexion impossible. Utilise Chrome Android et sélectionne ta ceinture en mode ouvert.');
+ }
+ r.wait=performance.now();r.timer=setInterval(tick,250);status('En attente des intervalles RR…');
+ try{const lock=await navigator.wakeLock?.request('screen');if(run===r)r.lock=lock;else await lock?.release()}catch{}
+}
+function reset(){
+ if(account===uid())return;
+ version++;account=uid();history=[];pending=null;loaded=busy=false;
+ stop('Test interrompu.');if(dlg.open)dlg.close();rrEl('sleep').value=rrEl('fatigue').value='';rrEl('pulse').textContent='— bpm';cloud('');draw();
+}
+$('dash').addEventListener('click',e=>{
+ if(!e.target.closest('#rr-open'))return;
+ reset();dlg.showModal();dlg.scrollTop=0;draw();
+ if(!account){button.disabled=true;return status('Rouvre l’application pour actualiser ta session.')}
+ if(!pending&&!busy){rrEl('time').textContent='03:00';rrEl('progress').value=0;rrEl('pulse').textContent='— bpm';status('Le chrono démarre dès les premiers intervalles RR.');sync()}
+});
+button.onclick=start;rrEl('period').onchange=draw;rrEl('close').onclick=()=>dlg.close();
+dlg.onclose=()=>stop('Test annulé.');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&run?.timer)stop('Écran masqué. Relance le test en gardant cette page visible.')});
+new MutationObserver(reset).observe($('login-gate'),{attributes:true,attributeFilter:['class']});
+new MutationObserver(draw).observe($('dash'),{childList:true});
+reset();
+window.mphMorning={receive,disconnect:()=>stop('Ceinture déconnectée. Relance le test.')};
 })();
 </script>
 </body></html>
