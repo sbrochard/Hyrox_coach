@@ -2279,9 +2279,9 @@ body:has(#wk-dialog[open]){overflow:hidden}
 <label>Fatigue musculaire<select id="rr-fatigue"><option value="">Facultatif</option><option value="0">0/10</option><option value="1">1/10</option><option value="2">2/10</option><option value="3">3/10</option><option value="4">4/10</option><option value="5">5/10</option><option value="6">6/10</option><option value="7">7/10</option><option value="8">8/10</option><option value="9">9/10</option><option value="10">10/10</option></select></label></div>
 <div id="rr-box"><div class="rr-line"><strong id="rr-time">03:00</strong><b id="rr-pulse">— bpm</b></div>
 <progress id="rr-progress" max="180" value="0"></progress>
-<small id="rr-status" role="status">Le chrono démarre dès les premiers intervalles RR.</small>
-<button class="btn primary" type="button" id="rr-action">Lancer le test · 3 min</button></div>
-<div id="rr-result"></div><small id="rr-cloud" role="status"></small>
+<small id="rr-signal">Signal RR · en attente</small><small id="rr-status" role="status">Le chrono démarre dès les premiers intervalles RR.</small>
+<div id="rr-summary" role="status" style="color:var(--lime);font-weight:750;font-size:22px"></div><small id="rr-cloud" role="status"></small><button class="btn primary" type="button" id="rr-action">Lancer le test · 3 min</button></div>
+<div id="rr-result"></div>
 <div class="rr-line"><strong>Évolution</strong><select id="rr-period" style="width:auto" aria-label="Période"><option value="7">7 jours</option><option value="28">28 jours</option></select></div>
 <div id="rr-chart"></div>
 <details><summary>Comment lire le résultat ?</summary><p>Le RMSSD mesure les variations entre battements successifs. Le test exige au moins 95 % d’intervalles retenus et un signal couvrant les 3 minutes. Les courbes montrent les jours mesurés.</p><p>Après 7 matins précédents sur les 28 derniers jours, on compare tes valeurs aux médianes personnelles. Une baisse de VFC de plus de 15 %, un pouls en hausse de 5 bpm, une fatigue ≥ 7/10 ou un sommeil ≤ 2/5 invitent à vérifier ton ressenti. Ces repères indicatifs ne suffisent pas à décider de l’entraînement.</p><p>Seuls les résultats et le ressenti sont synchronisés avec ton compte. Un nouveau test valide remplace celui du jour.</p></details>
@@ -2297,10 +2297,10 @@ function decodeRR(d){
  return out;
 }
 function median(v){const a=[...v].sort((a,b)=>a-b),i=a.length>>1;return a.length%2?a[i]:(a[i]+a[i-1])/2}
-function scoreRR(v){
- if(v.length<70||v.length>680)return null;
+function scoreRR(v,reject=()=>null){
+ if(v.length<70||v.length>680)return reject('Nombre d’intervalles inattendu ('+v.length+'). Vérifie le contact de la ceinture.');
  const sum=v.reduce((x,y)=>x+y,0);
- if(sum<174000||sum>186000)return null;
+ if(sum<174000||sum>186000)return reject('Durée des intervalles reçus incohérente ('+Math.round(sum/1000)+' s pour 180 s). Vérifie le contact de la ceinture.');
  let prev=null,squares=0,pairs=0,count=0,total=0;
  for(let i=0;i<v.length;i++){
   const n=v[i],m=median(v.slice(Math.max(0,i-5),i+6));
@@ -2309,7 +2309,9 @@ function scoreRR(v){
   if(prev!==null){squares+=(n-prev)**2;pairs++}
   prev=n;
  }
- if(count<70||count/v.length<.95||pairs<60||!squares)return null;
+ if(count/v.length<.95)return reject('Signal irrégulier. '+count+' intervalles retenus sur '+v.length+' ('+Math.floor(count*100/v.length)+' %, minimum 95 %). Humidifie les électrodes et reste immobile.');
+ if(count<70||pairs<60)return reject('Trop peu de battements consécutifs exploitables.');
+ if(!squares)return reject('Intervalles identiques. Impossible de vérifier la variabilité.');
  return {rmssd_ms:Math.round(Math.sqrt(squares/pairs)*10)/10,rest_bpm:Math.round(60000*count/total),quality_pct:Math.round(100*count/v.length),rr_count:count};
 }
 function recoveryHint(row,previous){
@@ -2324,6 +2326,8 @@ const rrEl=k=>document.getElementById('rr-'+k),dlg=$('mph-rr'),button=rrEl('acti
 const uid=()=>$('login-gate').classList.contains('hide')?cloudSession?.user?.id||'':'';
 const day=(ago=0)=>{const d=new Date();d.setDate(d.getDate()-ago);return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(d)};
 let account='',history=[],pending=null,run=null,busy=false,version=0,loaded=false;
+const signal=t=>rrEl('signal').textContent=t;
+const summary=t=>rrEl('summary').textContent=t;
 const status=t=>rrEl('status').textContent=t;
 const cloud=t=>rrEl('cloud').textContent=t;
 function draw(){
@@ -2333,7 +2337,7 @@ function draw(){
  const tile=$('rr-open');if(tile)tile.textContent=todayRow?'Aujourd’hui · '+short+' →':'Mesurer ma VFC · 3 min';
  rrEl('result').innerHTML=todayRow?'<strong>Ce matin · '+safe(short)+'</strong><small>'+todayRow.quality_pct+' % retenus · '+todayRow.rr_count+' intervalles</small>':'';
  rrEl('result').innerHTML+='<p>'+safe(recoveryHint(todayRow,previous))+'</p>';
- if(!run)button.textContent=pending?'Réessayer l’enregistrement':todayRow?'Refaire le test':'Lancer le test · 3 min';
+ if(!run)button.textContent=pending?'Réessayer l’enregistrement':todayRow||rrEl('time').textContent==='00:00'?'Refaire le test':'Lancer le test · 3 min';
  const days=+rrEl('period').value,points=Array.from({length:days},(_,i)=>history.find(r=>r.day===day(days-i-1)));
  const n=points.filter(Boolean).length;
  function graph(key,label,color){
@@ -2358,22 +2362,27 @@ async function sync(save=false){
   const data=await cloudRequest(path+(row?'?on_conflict=user_id,day':'?user_id=eq.'+account+'&day=gte.'+day(28)+'&order=day.desc'),row?'POST':'GET',row,token,row?{Prefer:'resolution=merge-duplicates,return=representation'}:{});
   if(turn!==version||uid()!==account)return;
   if(!Array.isArray(data)||row&&data[0]?.day!==row.day)throw Error();
-  if(row){history=[data[0],...history.filter(x=>x.day!==row.day)];pending=null;cloud('Enregistré dans Ma Prog Hybrid.')}
+  if(row){history=[data[0],...history.filter(x=>x.day!==row.day)];pending=null;loaded=true;cloud('✓ Mesure synchronisée avec Ma Prog Hybrid.')}
   else{history=data;loaded=true;cloud('')}
  }catch{if(turn===version)cloud(row?'Non enregistré. Garde cette page ouverte et réessaie.':'Historique indisponible. Rouvre le test pour réessayer.')}
  finally{if(turn===version){busy=false;button.disabled=!loaded&&!pending;draw()}}
 }
 function stop(message){
  const r=run;if(!r)return;
- run=null;clearInterval(r.timer);r.lock?.release().catch(()=>{});
+ run=null;clearInterval(r.timer);try{r.lock?.release()?.catch(()=>{})}catch{}
  rrEl('sleep').disabled=rrEl('fatigue').disabled=false;
- status(message);draw();
+ status(message);if(!pending)signal(r.values.length+' intervalles RR reçus · aucun nouveau résultat enregistré');draw();
 }
 function finish(){
- const r=run,score=scoreRR(r.values);
- if(!score||r.user!==uid()||r.day!==day())return stop('Mesure non retenue. Vérifie le contact des électrodes et recommence au calme.');
+ const r=run;
+ if(r.user!==uid()||r.day!==day())return stop('Le compte ou le jour a changé. Relance le test.');
+ let why='';
+ const score=scoreRR(r.values,reason=>{why=reason;return null});
+ if(!score)return stop('Test non validé. '+why);
  pending={user_id:r.user,day:r.day,measured_at:new Date().toISOString(),...score,sleep_rating:rrEl('sleep').value?+rrEl('sleep').value:null,muscle_fatigue:rrEl('fatigue').value!==''?+rrEl('fatigue').value:null};
- stop('Mesure terminée.');sync(true);
+ summary('VFC '+String(score.rmssd_ms).replace('.',',')+' ms · '+score.rest_bpm+' bpm');
+ signal(score.rr_count+' intervalles retenus · '+score.quality_pct+' %');
+ stop('Test terminé.');sync(true);
 }
 function tick(){
  if(!run)return;
@@ -2382,16 +2391,21 @@ function tick(){
  if(now-run.last>5500||now-run.start>184000)return stop('Signal interrompu. Relance le test.');
  const elapsed=Math.min(180,Math.floor((now-run.start)/1000));
  rrEl('progress').value=elapsed;rrEl('time').textContent=hrClock(180-elapsed).slice(3);
- if(elapsed>=180)finish();
+ if(elapsed>=180){
+  if(run.coverage<174000&&now-run.start<183000){status('Vérification des derniers intervalles RR…');return}
+  finish();
+ }
 }
 function receive(d,bpm){
  if(!run||!run.timer)return;
- rrEl('pulse').textContent=bpm+' bpm';
+ rrEl('pulse').textContent=bpm+' bpm';if(!run.start)signal('Pouls détecté · attente du signal RR');
  if((d.getUint8(0)&6)===4&&run.start)return stop('Contact perdu. Ajuste la ceinture et relance le test.');const v=decodeRR(d);if(!v.length)return;
  const now=performance.now();
  if(!run.start){run.start=run.last=now;status('Mesure en cours · reste immobile et respire naturellement.');return}
  if(now-run.last>5500)return stop('Signal interrompu. Relance le test.');
- run.last=now;run.values.push(...v);tick();
+ run.last=now;run.values.push(...v);run.coverage+=v.reduce((a,b)=>a+b,0);
+ signal(run.values.length+' intervalles RR reçus · '+Math.round(run.coverage/1000)+' s de signal');
+ tick();
 }
 async function start(){
  if(run)return stop('Test annulé.');
@@ -2399,10 +2413,10 @@ async function start(){
  if(busy||!loaded||!account||uid()!==account)return;
  if(hrTracking)return status('Termine ta séance avant la mesure.');
  if(history.some(r=>r.day===day())&&!confirm('Remplacer la mesure du jour si ce test est valide ?'))return;
- const r=run={user:account,day:day(),values:[]};
+ const r=run={user:account,day:day(),values:[],coverage:0};
  rrEl('sleep').disabled=rrEl('fatigue').disabled=true;
  button.textContent='Annuler le test';rrEl('time').textContent='03:00';rrEl('pulse').textContent='— bpm';rrEl('progress').value=0;
- cloud('');status('Connexion à la ceinture…');
+ summary('');signal('Signal RR · en attente');cloud('');status('Connexion à la ceinture…');
  if(!hrCharacteristic||!hrDevice?.gatt?.connected){
   const ok=await hrConnect();if(run!==r)return;
   if(document.hidden)return stop('Garde la page visible et relance le test.');if(!ok)return stop('Connexion impossible. Utilise Chrome Android et sélectionne ta ceinture en mode ouvert.');
@@ -2413,13 +2427,13 @@ async function start(){
 function reset(){
  if(account===uid())return;
  version++;account=uid();history=[];pending=null;loaded=busy=false;
- stop('Test interrompu.');if(dlg.open)dlg.close();rrEl('sleep').value=rrEl('fatigue').value='';rrEl('pulse').textContent='— bpm';cloud('');draw();
+ stop('Test interrompu.');if(dlg.open)dlg.close();rrEl('sleep').value=rrEl('fatigue').value='';summary('');signal('Signal RR · en attente');status('Le chrono démarre dès les premiers intervalles RR.');rrEl('pulse').textContent='— bpm';cloud('');draw();
 }
 $('dash').addEventListener('click',e=>{
  if(!e.target.closest('#rr-open'))return;
  reset();dlg.showModal();dlg.scrollTop=0;draw();
  if(!account){button.disabled=true;return status('Rouvre l’application pour actualiser ta session.')}
- if(!pending&&!busy){rrEl('time').textContent='03:00';rrEl('progress').value=0;rrEl('pulse').textContent='— bpm';status('Le chrono démarre dès les premiers intervalles RR.');sync()}
+ if(!pending&&!busy){summary('');sync()}
 });
 button.onclick=start;rrEl('period').onchange=draw;rrEl('close').onclick=()=>dlg.close();
 dlg.onclose=()=>stop('Test annulé.');
