@@ -245,18 +245,48 @@ function session(k){return (flexPlan?flexPlan.resolve(k):state.plan[k])||{title:
  const html='<div class="coach-item"><span>📍 Position dans le plan</span><strong>'+(w?'Semaine '+w+' / 23':'Hors cycle principal')+'</strong><small>'+safe(phase)+(deload?' · Semaine allégée':'')+'</small></div><div class="coach-item"><span>⚡ Stimulus recherché</span><strong>'+safe(stimulus)+'</strong></div><div class="coach-item"><span>🎯 Objectif de la séance</span><strong>'+safe(objective)+'</strong><small>'+safe((s.ex||[]).slice(0,3).map(e=>e[0]+' : '+e[1]+' '+e[2]).join(' · '))+'</small></div>';
  $('coach-context').innerHTML=html;
 }
+const weeklyGoals=[
+ "Reprends tes repères sur les 3 × 8 min. Garde assez de marge pour le squat de jeudi.",
+ "Cherche cinq 1 000 m réguliers et garde la sortie du samedi facile.",
+ "Le défi de la semaine est de tenir le deuxième bloc de 12 min aussi proprement que le premier.",
+ "Allège le volume et laisse de côté les compléments. Garde de la fraîcheur pour le test de la semaine prochaine.",
+ "Le test de samedi sert de référence. Reste prudent jeudi sur le traîneau.",
+ "Compare tes 1 000 m à ceux du 29 décembre à effort comparable.",
+ "Concentre la progression sur la force. Garde le tempo maîtrisé et le samedi en aisance respiratoire.",
+ "Récupère après trois semaines de travail. Ne rattrape aucune série manquée.",
+ "Reprends le seuil en souplesse. Note ton effort sur le dernier bloc pour suivre tes progrès.",
+ "Stabilise ton allure sur les 1 000 m et garde une poussée régulière au traîneau.",
+ "Les enchaînements du samedi sont la priorité. Garde de la réserve jeudi.",
+ "Profite du retour à l’endurance facile pour récupérer avant la simulation.",
+ "Samedi, relève le temps des transitions et ton allure à la sortie des ateliers. Économise tes jambes jeudi.",
+ "Utilise les repères du test pour mieux doser les premiers mètres après chaque atelier.",
+ "Essaie de limiter la perte d’allure au dernier tour samedi. Garde le haut du corps en entretien si la fatigue persiste dimanche.",
+ "Réduis le volume et retrouve une foulée relâchée avant les séances spécifiques.",
+ "Répartis ton effort sur les quatre tours du samedi. Pars à une allure que tu peux reproduire.",
+ "Travaille les transitions en limitant les arrêts inutiles. Conserve une respiration maîtrisée.",
+ "Dernière grosse semaine du cycle. Privilégie la régularité des enchaînements samedi et évite les records de charge.",
+ "Allège le début de semaine. Samedi, répète ta stratégie de course à effort contrôlé.",
+ "Après la répétition du 8 mai, privilégie la fraîcheur. Écourte les blocs si la récupération est incomplète.",
+ "Garde des rappels courts et termine chaque séance avec de la marge.",
+ "Dimanche est la priorité. Cette semaine, conserve tes habitudes sans chercher à progresser."
+];
 function mondayBrief(k){
  const d=date(k);
  if(d.getDay()!==1)return '';
  const keys=Array.from({length:7},(_,i)=>iso(add(d,i)));
  const match=keys.map(key=>String(state.plan[key]?.note||'').match(/^([^\n\r]+?) · Briefing de la semaine\r?\n([^\r\n]+)/m)).find(Boolean);
- if(!match)return '';
+ // Local calendar weeks also work offline and across daylight saving changes.
+ const index=Math.round((d-date('2026-12-21'))/604800000);
+ const goal=match?.[2]||weeklyGoals[index];
+ if(!goal)return '';
+ const phase=match?.[1]||(index>=20?'Affûtage':'Cycle '+(1+Math.floor(index/4))+' · '+['Base','Consolidation','Surcharge','Deload'][index%4]);
  const items=keys.map(key=>{
   const s=session(key);
   if(!s.ex?.length||s.title==='Indisponible')return '';
   return '<li style="margin:5px 0"><b>'+safe(fmt(date(key),{weekday:'short',day:'numeric'}))+'</b> · '+safe(s.title)+'</li>';
  }).join('');
- return '<section style="border:1px solid #425639;border-radius:16px;background:#19291f;padding:15px;margin-bottom:16px;overflow-wrap:anywhere"><div class="eyebrow">'+safe(match[1])+'</div><h3 style="margin:6px 0">Objectif de la semaine</h3><div style="line-height:1.45">'+safe(match[2])+'</div>'+(items?'<ul style="padding:0;list-style:none;font-size:.9rem;line-height:1.4;margin:12px 0 0">'+items+'</ul>':'')+'</section>';
+ if(!items)return '';
+ return '<section style="border:1px solid #425639;border-radius:16px;background:#19291f;padding:15px;margin-bottom:16px;overflow-wrap:anywhere"><div class="eyebrow">'+safe(phase)+'</div><h3 style="margin:6px 0">Objectif de la semaine</h3><div style="line-height:1.45">'+safe(goal)+'</div>'+(items?'<ul style="padding:0;list-style:none;font-size:.9rem;line-height:1.4;margin:12px 0 0">'+items+'</ul>':'')+'</section>';
 }
 function renderWeek(){week=monday(date(selected));$('weektitle').textContent=fmt(week,{day:'numeric',month:'short'})+' – '+fmt(add(week,6),{day:'numeric',month:'short'});$('days').innerHTML=Array.from({length:7},(_,i)=>{let d=add(week,i),k=iso(d),s=session(k),done=state.logs[k]?.complete;return `<button class="day ${k===selected?'selected':''} ${done?'done':''}" data-date="${k}"><small>${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'][i]}</small><strong>${d.getDate()}</strong><small>${s.title==='Indisponible'?'Absent':s.type==='Récupération'?'Repos':safe(s.type)}</small></button>`}).join('');document.querySelectorAll('.day').forEach(b=>b.onclick=()=>{selected=b.dataset.date;render()});let ks=Array.from({length:7},(_,i)=>iso(add(week,i)));flexPlan?.bindDays();let planned=ks.filter(k=>session(k).ex?.length).length,done=ks.filter(k=>state.logs[k]?.complete).length,km=ks.reduce((n,k)=>n+(Number(String(state.logs[k]?.distance||0).replace(',','.'))||0),0);$('count-planned').textContent=planned;$('count-done').textContent=done;$('count-run').textContent=km.toFixed(1).replace('.',',');$('weekprogress').style.width=(planned?done/planned*100:0)+'%'}function render(){flexPlan?.reset();renderWeek();flexPlan?.draw();renderCoachContext();let s=session(selected),log=state.logs[selected]||{};const restDay=(!Array.isArray(s.ex)||s.ex.length===0)&&(/récup|repos|rest/i.test(String(s.type||''))||/récup|repos|rest/i.test(String(s.title||'')));$('session-form').style.display=restDay?'none':'';$('live-rest-wrap').style.display=liveStrength(s)?'block':'none';renderRunningMode(s,log);renderSessionHeartRate(log);liveSessionSummary();reviewPanel();$('mph-week-brief').innerHTML=mondayBrief(selected);$('selected-date').textContent=fmt(date(selected),{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('session-title').textContent=s.title;$('session-tag').textContent=s.type;$('session-note').textContent=displayRunningTarget(s.note,true);$('compact-blocks').innerHTML=plannedBlocksHTML(s);$('session-exercises').innerHTML=s.ex.length?s.ex.map((ex,i)=>{let v=log.ex?.[i]||{};return `<div class="exercise"><div class="row"><h3>${safe(ex[0])}</h3><label class="check"><input type="checkbox" data-ex="${i}" data-field="done" ${v.done?'checked':''}> Fait</label></div><div class="small">Prévu : ${safe(displayRunningTarget([ex[1],ex[2]].filter(Boolean).join(' · '),true))}</div><div class="formgrid"><div><label>Répétitions / durée</label><input data-ex="${i}" data-field="reps" value="${safe(v.reps??'')}" placeholder="${safe(ex[1])}"></div><div><label>Charge / allure</label><input data-ex="${i}" data-field="load" value="${safe(v.load??'')}" placeholder="${safe(ex[2])}"></div><div><label>RPE /10</label><select data-ex="${i}" data-field="rpe"><option value="">—</option>${Array.from({length:10},(_,n)=>`<option value="${n+1}" ${String(v.rpe||'')===String(n+1)?'selected':''}>${n+1}</option>`).join('')}</select></div></div><p><label>Commentaire</label><textarea data-ex="${i}" data-field="comment" placeholder="Sensations, technique, difficultés...">${safe(v.comment||'')}</textarea></p></div>`}).join(''):'<p class="empty">Journée de récupération. Tu peux noter tes sensations ci-dessous.</p>';$('duration').value=log.duration||'';$('distance').value=log.distance||'';$('fatigue').value=log.fatigue||'';$('overall').value=log.overall||'';$('complete').checked=!!log.complete;$('saved').textContent='';$('session-feedback').open=!!(log.complete||log.duration||log.overall||log.ex?.some(e=>e?.done||e?.reps||e?.comment));$('toggle-bilan').textContent=$('session-feedback').open?'✕ Masquer le bilan':'📝 Afficher le bilan détaillé'}function displayRunningTarget(value,force){
  const original=String(value||'');
@@ -2018,7 +2048,7 @@ body:has(#wk-dialog[open]){overflow:hidden}
  }
  const quick=document.createElement('button');quick.type='button';quick.className='btn';quick.textContent='Bilan hebdomadaire';quick.style.cssText='width:100%;margin-bottom:14px';
  $('page-progress').prepend(quick);quick.onclick=()=>openWeek(latest(today()));
- const planBtn=quick.cloneNode(true);planBtn.textContent='Bilan de cette semaine';planBtn.onclick=()=>openWeek(selected);$('weekprogress').parentElement.after(planBtn);
+ const planBtn=quick.cloneNode(true);planBtn.style.margin='14px 0 0';planBtn.textContent='Bilan de cette semaine';planBtn.onclick=()=>openWeek(selected);$('weekprogress').parentElement.after(planBtn);
  id('prev').onclick=()=>openWeek(shift(cursor,-7));id('next').onclick=()=>openWeek(shift(cursor,7));id('close').onclick=()=>dlg.close();
  dlg.addEventListener('close',()=>{version++;blob=null});
  new MutationObserver(card).observe($('dash'),{childList:true});
