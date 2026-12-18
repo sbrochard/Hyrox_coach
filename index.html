@@ -525,7 +525,7 @@ function hrOnValue(event){
  const d=event.target.value;if(d.byteLength<2)return;
  const flags=d.getUint8(0),bpm=(flags&1)?(d.byteLength>=3?d.getUint16(1,true):0):d.getUint8(1);
  if(bpm<25||bpm>240)return;hrLastBpm=bpm;
- window.mphMorning?.receive(d,bpm);
+ if(event.target===hrCharacteristic)window.mphMorning?.receive(d,bpm);
  if(hrTracking&&!livePaused)hrSamples.push({t:Date.now()-hrStartAt,bpm});
  hrRefresh();
 }
@@ -2373,38 +2373,74 @@ function stop(message){
  rrEl('sleep').disabled=rrEl('fatigue').disabled=false;
  status(message);if(!pending)signal(r.values.length+' intervalles RR reçus · aucun nouveau résultat enregistré');draw();
 }
+function rrPacket(r,v,now,bpm){
+ // Keep the original stream. In parallel check whether packet boundaries overlap.
+ const elapsed=now-r.start,prev=r.packet;
+ let overlap=Math.min(prev.length,v.length);
+ while(overlap&&!v.slice(0,overlap).every((n,i)=>n===prev[prev.length-overlap+i]))overlap--;
+ r.packet=v;
+ r.values.push(...v);
+ r.coverage+=v.reduce((sum,n)=>sum+n,0);
+ r.pulseSum+=bpm;r.pulseN++;
+ if(overlap)r.overlaps++;
+ const fresh=v.slice(overlap);
+ r.clean.push(...fresh);
+ r.cleanTime+=fresh.reduce((sum,n)=>sum+n,0);
+ if(Math.abs(r.cleanTime-elapsed)>5000)r.aligned=false;
+}
+function rrCandidate(r,elapsed){
+ // Equal consecutive intervals are normal. Always prefer a coherent original.
+ if(r.coverage<=elapsed+6000)return null;
+ if(!r.aligned||r.overlaps<4||Math.abs(r.cleanTime-elapsed)>5000||!r.cleanTime)return null;
+ const mean=60000*r.clean.length/r.cleanTime;
+ if(Math.abs(mean-r.pulseSum/r.pulseN)>Math.max(5,mean*.10))return null;
+ return r.clean;
+}
+function rrMismatch(r,elapsed){
+ const sec=n=>Math.round(n/1000);
+ return 'Test arrêté · '+sec(r.coverage)+' s de RR pour '+sec(elapsed)+' s au chrono. '+(r.coverage>elapsed?'Trop de données reçues. Déconnecte puis reconnecte la ceinture.':'Signal incomplet. Vérifie le contact de la ceinture.')+' Aucun résultat enregistré.';
+}
 function finish(){
  const r=run;
  if(r.user!==uid()||r.day!==day())return stop('Le compte ou le jour a changé. Relance le test.');
+ const elapsed=performance.now()-r.start,alternative=rrCandidate(r,elapsed);
+ if(!alternative&&(r.coverage>186000||r.coverage<174000))return stop(rrMismatch(r,elapsed));
  let why='';
- const score=scoreRR(r.values,reason=>{why=reason;return null});
+ const score=scoreRR(alternative||r.values,reason=>{why=reason;return null});
  if(!score)return stop('Test non validé. '+why);
  pending={user_id:r.user,day:r.day,measured_at:new Date().toISOString(),...score,sleep_rating:rrEl('sleep').value?+rrEl('sleep').value:null,muscle_fatigue:rrEl('fatigue').value!==''?+rrEl('fatigue').value:null};
  summary('VFC '+String(score.rmssd_ms).replace('.',',')+' ms · '+score.rest_bpm+' bpm');
  signal(score.rr_count+' intervalles retenus · '+score.quality_pct+' %');
- stop('Test terminé.');sync(true);
+ stop(alternative?'Test terminé · chevauchements Bluetooth filtrés.':'Test terminé.');sync(true);
 }
 function tick(){
  if(!run)return;
  const now=performance.now();
- if(!run.start){if(now-run.wait>15000)stop('Aucun intervalle RR reçu. Vérifie le mode ouvert de la HRM 200 et le contact avec la peau.');return}
- if(now-run.last>5500||now-run.start>184000)return stop('Signal interrompu. Relance le test.');
- const elapsed=Math.min(180,Math.floor((now-run.start)/1000));
+ if(run.start==null){if(now-run.wait>15000)stop('Aucun intervalle RR reçu. Vérifie le mode ouvert de la HRM 200 et le contact avec la peau.');return}
+ const ms=now-run.start;
+ if(now-run.last>5500||ms>184000)return stop('Signal interrompu. Relance le test.');
+ if(ms>=30000&&ms<180000&&Math.abs(run.coverage-ms)>Math.max(10000,ms*.15)&&!rrCandidate(run,ms)){
+  if(!run.drift)run.drift=now;
+  if(now-run.drift>=5000)return stop(rrMismatch(run,ms));
+ }else run.drift=null;
+ const elapsed=Math.min(180,Math.floor(ms/1000));
  rrEl('progress').value=elapsed;rrEl('time').textContent=hrClock(180-elapsed).slice(3);
  if(elapsed>=180){
-  if(run.coverage<174000&&now-run.start<183000){status('Vérification des derniers intervalles RR…');return}
+  if(run.coverage<174000&&ms<183000){status('Vérification des derniers intervalles RR…');return}
   finish();
  }
 }
 function receive(d,bpm){
  if(!run||!run.timer)return;
- rrEl('pulse').textContent=bpm+' bpm';if(!run.start)signal('Pouls détecté · attente du signal RR');
- if((d.getUint8(0)&6)===4&&run.start)return stop('Contact perdu. Ajuste la ceinture et relance le test.');const v=decodeRR(d);if(!v.length)return;
+ rrEl('pulse').textContent=bpm+' bpm';if(run.start==null)signal('Pouls détecté · attente du signal RR');
+ if((d.getUint8(0)&6)===4&&run.start!=null)return stop('Contact perdu. Ajuste la ceinture et relance le test.');
+ const v=decodeRR(d);if(!v.length)return;
  const now=performance.now();
- if(!run.start){run.start=run.last=now;status('Mesure en cours · reste immobile et respire naturellement.');return}
+ if(run.start==null){run.start=run.last=now;run.packet=v;status('Mesure en cours · reste immobile et respire naturellement.');return}
  if(now-run.last>5500)return stop('Signal interrompu. Relance le test.');
- run.last=now;run.values.push(...v);run.coverage+=v.reduce((a,b)=>a+b,0);
- signal(run.values.length+' intervalles RR reçus · '+Math.round(run.coverage/1000)+' s de signal');
+ run.last=now;rrPacket(run,v,now,bpm);
+ const filtered=rrCandidate(run,now-run.start);
+ signal((filtered||run.values).length+' intervalles RR · '+Math.round((filtered?run.cleanTime:run.coverage)/1000)+' s de signal'+(filtered?' · répétitions détectées':''));
  tick();
 }
 async function start(){
@@ -2413,7 +2449,7 @@ async function start(){
  if(busy||!loaded||!account||uid()!==account)return;
  if(hrTracking)return status('Termine ta séance avant la mesure.');
  if(history.some(r=>r.day===day())&&!confirm('Remplacer la mesure du jour si ce test est valide ?'))return;
- const r=run={user:account,day:day(),values:[],coverage:0};
+ const r=run={user:account,day:day(),values:[],coverage:0,packet:[],clean:[],cleanTime:0,aligned:true,overlaps:0,pulseSum:0,pulseN:0};
  rrEl('sleep').disabled=rrEl('fatigue').disabled=true;
  button.textContent='Annuler le test';rrEl('time').textContent='03:00';rrEl('pulse').textContent='— bpm';rrEl('progress').value=0;
  summary('');signal('Signal RR · en attente');cloud('');status('Connexion à la ceinture…');
