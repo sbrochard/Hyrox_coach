@@ -2152,6 +2152,21 @@ body:has(#wk-dialog[open]){overflow:hidden}
  const msg=t=>by('msg').textContent=t;
  const id=()=>cloudSession?.user?.id||'';
  const active=()=>id()&&id()===owner&&$('login-gate').classList.contains('hide');
+ async function saveGarminDaily(fresh,turn){
+  const w=fresh.wellness,day=fresh.date;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||turn!==revision||!active())return '';
+  const row={user_id:owner,day,updated_at:new Date().toISOString()};
+  if(Number.isInteger(w.sleep)&&w.sleep>0&&w.sleep<=86400){row.sleep_seconds=w.sleep;row.sleep_source='garmin'}
+  if(Number.isInteger(w.rest)&&w.rest>0&&w.rest<=255){row.rest_bpm=w.rest;row.rest_source='garmin'}
+  if(!row.sleep_seconds&&!row.rest_bpm)return '';
+  try{
+   const token=await cloudToken();
+   if(turn!==revision||!active()||owner!==row.user_id)return '';
+   const saved=await cloudRequest('/rest/v1/mph_garmin_daily?on_conflict=user_id,day&select=day,sleep_seconds,rest_bpm','POST',row,token,{Prefer:'resolution=merge-duplicates,return=representation'});
+   if(saved?.[0]?.day!==day||(row.sleep_seconds&&saved[0].sleep_seconds!==row.sleep_seconds)||(row.rest_bpm&&saved[0].rest_bpm!==row.rest_bpm))throw Error();
+   return row.sleep_seconds&&row.rest_bpm?' · Sommeil et FC au repos enregistrés':row.sleep_seconds?' · Sommeil enregistré':' · FC au repos enregistrée';
+  }catch{return ' · Enregistrement des données de récupération à réessayer'}
+ }
  const autoKey=()=> 'mph-garmin-auto-v1-'+owner;
  const errors={missing_key:'Le secret Garmin est absent du projet Ma Prog Hybrid.',invalid_key:'Garmin refuse la clé ou le jeton. Vérifie la date d’expiration de la clé.',limit:'Limite Garmin atteinte. Réessaie dans quelques minutes.',session:'Session à actualiser. Rouvre Ma Prog Hybrid.',private:'Cette intégration est réservée au profil propriétaire.',token_service:'Erreur serveur Garmin (5xx) pendant la création du jeton. Réessaie plus tard en gardant ta clé.',token_request:'Garmin a refusé la demande de jeton. Le format de la demande doit être vérifié.',token_failed:'La réponse de Garmin ne contient pas de jeton lisible. Garde ta clé.',large:'Fichier trop volumineux.',unavailable:'Garmin indisponible. Réessaie après la synchronisation de la montre.'};
  async function api(body){
@@ -2239,6 +2254,9 @@ body:has(#wk-dialog[open]){overflow:hidden}
   try{
    const fresh=await api({});
    if(!Array.isArray(fresh.activities)||!fresh.wellness)throw Error(errors.unavailable);
+   if(turn!==revision||!active())return;
+   const dailyStatus=await saveGarminDaily(fresh,turn);
+   if(turn!==revision||!active())return;
    data=fresh;last=Date.now();
    let count=0;
    if(by('auto').checked&&cloudTracking().user===owner&&cloudTracking().initialized){
@@ -2249,7 +2267,7 @@ body:has(#wk-dialog[open]){overflow:hidden}
    if(turn!==revision)return;
    paint();
    const partial=['activités','sommeil','récupération'].filter((_,i)=>data.partial?.[i]);
-   msg('Mis à jour à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(count?' · séance du jour associée':'')+(partial.length?' · Indisponible : '+partial.join(', '):''));
+   msg('Mis à jour à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+dailyStatus+(count?' · séance du jour associée':'')+(partial.length?' · Indisponible : '+partial.join(', '):''));
   }catch(e){if(turn===revision){last=Date.now();msg(Object.values(errors).includes(e.message)?e.message:errors.unavailable)}}
   finally{if(turn===revision)setBusy(false)}
  }
