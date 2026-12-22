@@ -2188,6 +2188,42 @@ body:has(#wk-dialog[open]){overflow:hidden}
  const msg=t=>by('msg').textContent=t;
  const id=()=>cloudSession?.user?.id||'';
  const active=()=>id()&&id()===owner&&$('login-gate').classList.contains('hide');
+ const historyKey=()=> 'mph-gc-history-v1-'+owner;
+ function historyDue(){
+  try{return localStorage.getItem(historyKey())!==new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date())}catch{return false}
+ }
+ async function syncMetrics(fresh,turn,full){
+  if(!Array.isArray(fresh.metrics))return saveGarminDaily(fresh,turn);
+  let status='';
+  try{
+   const token=await cloudToken();
+   if(turn!==revision||!active())return '';
+   if(fresh.metrics.length){
+    const count=await cloudRequest('/rest/v1/rpc/mph_merge_garmin_days','POST',{p_days:fresh.metrics},token);
+    if(turn!==revision||!active())return '';
+    if(count!==fresh.metrics.length)throw Error();
+    status=' · '+count+(count===1?' jour enregistré':' jours enregistrés');
+    if(full)try{localStorage.setItem(historyKey(),fresh.date)}catch{}
+   }
+   if(full&&fresh.historyErrors)status+=' · Historique partiel';
+   const since=iso(add(date(fresh.date),-27));
+   const records=await cloudRequest('/rest/v1/mph_garmin_daily?user_id=eq.'+encodeURIComponent(owner)+'&day=gte.'+since+'&day=lte.'+fresh.date+'&select=day,sleep_seconds,rest_bpm,metrics&order=day.desc','GET',null,token);
+   if(turn===revision&&active())fresh.days=records.map(r=>({...r.metrics,day:r.day,sleep:r.sleep_seconds,rest:r.rest_bpm}));
+   return status;
+  }catch{
+   if(turn!==revision||!active())return '';
+   if(status)return status+' · Lecture à réessayer';
+   return (await saveGarminDaily(fresh,turn))+' · Historique à réessayer';
+  }
+ }
+ function garminHistory(days){
+  if(!days.length)return '';
+  const row=d=>{
+   const values=[d.sleep&&sleep(d.sleep)+' de sommeil',d.rest&&d.rest+' bpm au repos',d.score&&'Sommeil '+d.score+'/100',d.wake&&'Body Battery au réveil '+d.wake+'/100',d.peak_battery&&'Pic '+d.peak_battery+'/100',d.stress!=null&&'Stress '+d.stress,d.steps!=null&&Number(d.steps).toLocaleString('fr-FR')+' pas',d.hrv&&'VFC nocturne '+d.hrv+' ms',d.vo2&&'VO₂ max '+reviewFormat(d.vo2),d.kg&&reviewFormat(d.kg)+' kg',d.deep!=null&&'Profond '+sleep(d.deep),d.light!=null&&'Léger '+sleep(d.light),d.rem!=null&&'Paradoxal '+sleep(d.rem)].filter(Boolean);
+   return '<div style="padding:12px 0;border-top:1px solid #35443b"><b>'+safe(format(d.day))+'</b><small style="display:block;line-height:1.55">'+safe(values.join(' · '))+'</small></div>';
+  };
+  return '<details style="margin:12px 0"><summary style="cursor:pointer;color:var(--lime);padding:10px 0">Historique Garmin · '+days.length+(days.length===1?' jour':' jours')+' sur 28</summary>'+days.map(row).join('')+'</details>';
+ }
  async function saveGarminDaily(fresh,turn){
   const w=fresh.wellness,day=fresh.date;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||turn!==revision||!active())return '';
@@ -2257,8 +2293,10 @@ body:has(#wk-dialog[open]){overflow:hidden}
   by('content').hidden=!data||!active();quick();
   if(by('content').hidden)return;
   const w=data.wellness;
-  const stats=[['Sommeil',w.sleep?sleep(w.sleep):null],['Score sommeil',w.score?w.score+'/100':null],['FC au repos',w.rest?w.rest+' bpm':null],[w.peak?'Body Battery max':'Body Battery',w.battery?w.battery+'/100':null],['Stress moyen',w.stress],['Pas',w.steps]].filter(x=>x[1]);
-  by('well').innerHTML='<strong>'+format(data.date)+'</strong><div class="gc-stats">'+stats.map(([n,v])=>'<div><small>'+n+'</small><strong>'+safe(v)+'</strong></div>').join('')+'</div>'+(stats.length?'':'<small>Aucune donnée de récupération disponible aujourd’hui.</small>');
+  const days=data.days||data.metrics||[],m=days.find(x=>x.day===data.date)||{};
+  const yesterday=days.find(x=>x.day===iso(add(date(data.date),-1)));
+  const stats=[['Sommeil',w.sleep?sleep(w.sleep):null],['Score sommeil',w.score?w.score+'/100':null],['FC au repos',w.rest?w.rest+' bpm':null],[w.peak?'Body Battery max':'Body Battery',w.battery&&(w.peak||w.battery!==m.wake)?w.battery+'/100':null],['Au réveil · Body Battery',m.wake&&m.wake+'/100'],['Stress moyen',m.stress??w.stress],['Stress hier',yesterday?.stress],['Pas',m.steps??w.steps],['VFC nuit Garmin',m.hrv&&m.hrv+' ms'],['VO₂ max',m.vo2&&reviewFormat(m.vo2)],['Poids',m.kg&&reviewFormat(m.kg)+' kg']].filter(x=>x[1]!=null);
+  by('well').innerHTML='<strong>'+format(data.date)+'</strong><div class="gc-stats">'+stats.map(([n,v])=>'<div><small>'+n+'</small><strong>'+safe(v)+'</strong></div>').join('')+'</div>'+(stats.length?'':'<small>Aucune donnée de récupération disponible aujourd’hui.</small>')+garminHistory(days);
   by('activities').innerHTML=data.activities.map((a,i)=>{
    const status=stateFor(a),run=kind(a.kind)==='Running',can=['Bilan existant','Correspondance','Plusieurs activités','À vérifier'].includes(status);
    return '<div><strong>'+safe(kind(a.kind))+' · '+format(a.date)+' '+safe(a.time)+'</strong><small>'+[hrClock(a.seconds),a.meters?reviewFormat(a.meters/1000)+' km':'',run&&a.meters?reviewPace(a.seconds*1000/a.meters):'',a.avg?Math.round(a.avg)+' bpm':''].filter(Boolean).join(' · ')+'</small><small>'+status+(can?' · '+safe(session(a.date).title):'')+'</small><div class="gc-flex">'+(can?'<button class="btn" data-link="'+i+'">Associer au bilan</button>':'')+'<button class="btn" data-curve="'+i+'">Courbe cardio</button></div><div id="gc-trace-'+i+'"></div></div>';
@@ -2288,10 +2326,11 @@ body:has(#wk-dialog[open]){overflow:hidden}
   if(!manual&&Date.now()-last<900000)return;
   const turn=revision;setBusy(true);msg('Lecture de Garmin Connect…');
   try{
-   const fresh=await api({});
+   const full=manual||historyDue();
+   const fresh=await api({history:full});
    if(!Array.isArray(fresh.activities)||!fresh.wellness)throw Error(errors.unavailable);
    if(turn!==revision||!active())return;
-   const dailyStatus=await saveGarminDaily(fresh,turn);
+   const dailyStatus=await syncMetrics(fresh,turn,full);
    if(turn!==revision||!active())return;
    data=fresh;last=Date.now();
    let count=0;
