@@ -1115,10 +1115,10 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
   text(style==='run'?'RUNNING':style==='hyrox'?'HYROX / FORCE':'SÉANCE TERMINÉE',70,titleY,50,LIME,800);
   text(title,70,titleY+90,62,WHITE,750,930);
   text(new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),70,titleY+150,34,'#d7e2d5',500);
-  const seconds=validNumber(log.hr?.durationSeconds),manualMin=validNumber(log.duration),durationMin=seconds?seconds/60:manualMin;
+  const seconds=reviewDuration(log),durationMin=seconds?seconds/60:null;
   const distance=validNumber(log.distance),bpm=validNumber(log.hr?.avg),maxBpm=validNumber(log.hr?.max);
   const items=[];
-  if(durationMin&&durationMin>=1)items.push(['Durée',seconds&&seconds<3600?Math.floor(seconds/60)+' min '+String(seconds%60).padStart(2,'0')+' s':Math.round(durationMin)+' min']);
+  if(durationMin&&durationMin>=1)items.push(['Durée',Math.floor(seconds/60)+' min'+(seconds%60?' '+String(seconds%60).padStart(2,'0')+' s':'')]);
   if(distance)items.push(['Distance',String(log.distance).replace('.',',')+' km']);
   if(distance&&durationMin&&durationMin>=1&&String(plan.type||'').toLowerCase().includes('running')){
    const pace=durationMin/distance;
