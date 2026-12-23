@@ -1244,14 +1244,9 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
 #dash .actions button{flex:auto}
 #dash .next-up{border-top:1px solid #ffffff24;padding-top:14px;margin-top:18px}
 #dash .next-up strong{display:block;margin-top:7px;font-size:17px}
-#dash .weekline{display:grid;grid-template-columns:repeat(7,1fr);margin:18px 0;gap:4px}
-#dash .weekline button,.month-days button{background:#202d28;color:#f5fff9;border:1px solid transparent;border-radius:12px;min-width:0;padding:8px 0;display:grid;justify-items:center;gap:5px;font-weight:700}
-#dash .weekline [aria-current],.month-days [aria-pressed=true]{border-color:var(--lime);background:#30402a}
-#dash .weekline small{font-weight:500;color:#bdc9c1;font-size:11px}
+.month-days button{background:#202d28;color:#f5fff9;border:1px solid transparent;border-radius:12px;min-width:0;padding:8px 0;display:grid;justify-items:center;gap:5px;font-weight:700}
+.month-days [aria-pressed=true]{border-color:var(--lime);background:#30402a}
 .mph i.dot{display:block;background:var(--mark,#59635e);height:5px;width:5px;border-radius:50%}
-#dash .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-#dash .metrics b{display:block;font-size:21px;letter-spacing:-.6px;color:white}
-#dash .metrics div+div{padding-left:10px;border-left:1px solid var(--line)}
 #dash .track{height:6px;border-radius:6px;overflow:hidden;background:#37433d;margin:15px 0 8px}
 #dash .track div{height:100%;background:var(--lime)}
 #dash .race strong{font-size:27px;color:var(--lime);letter-spacing:-1px;white-space:nowrap}
@@ -1301,7 +1296,6 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
  $('today').insertAdjacentHTML('afterend','<details id="month-view"><summary>Calendrier mensuel</summary><div class="month-head"><button class="btn" aria-label="Mois précédent" id="back-month">‹</button><strong id="month-title"></strong><button class="btn" aria-label="Mois suivant" id="forward-month">›</button></div><div class="month-days" id="month-days"></div><p>🟢 Prévue · 🔵 Validée · Gris pour le repos · Orange pour les absences</p></details>');
  const today=()=>iso(new Date()), short=k=>fmt(date(k),{weekday:'short',day:'numeric',month:'short'});
  const active=k=>{const s=session(k);return !!(s.ex?.length||(!/récup|repos|rest/i.test(s.type+' '+s.title)&&state.plan[k]))};
- const metric=(n,label)=>'<div class="quiet"><b>'+safe(n)+'</b>'+label+'</div>';
  function suspended(k){return session(k).title==='Indisponible'}
  function dayButton(k,small){
   const d=date(k),done=state.logs[k]?.complete,colour=done?'#67caff':suspended(k)?'#f2b76f':active(k)?'var(--lime)':'#65716a';
@@ -1318,11 +1312,8 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
  $('back-month').onclick=()=>calendar(-1);$('forward-month').onclick=()=>calendar(1);
  $('month-view').ontoggle=()=>{if($('month-view').open){month=selected.slice(0,7);calendar()}};
  function dashboard(){
-  const k=today(),d=date(k),s=session(k),rest=!active(k),complete=!!state.logs[k]?.complete;
+  const k=today(),s=session(k),rest=!active(k),complete=!!state.logs[k]?.complete;
   const keys=planDates().sort(),next=keys.find(x=>x>k&&active(x));
-  const wk=Array.from({length:7},(_,i)=>iso(add(monday(d),i)));
-  const done=wk.filter(x=>state.logs[x]?.complete).length,total=wk.filter(active).length;
-  const km=wk.reduce((n,x)=>n+(Number(String(state.logs[x]?.distance||0).replace(',','.'))||0),0);
   const last=Object.keys(state.logs).sort().reverse().find(x=>x<=k&&Number(state.logs[x]?.fatigue)>=1&&Number(state.logs[x]?.fatigue)<=10);
   const diff=(a,b)=>Math.round((date(a)-date(b))/86400000),left=diff('2027-05-30',k),num=Math.floor(diff(k,'2026-12-21')/7)+1;
   const tag=left<0?'Course passée':left===0?'Jour J':'J−'+left;
@@ -1336,10 +1327,8 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
    <div class="actions">${hrTracking?button(hrTrackedDate,'Reprendre la séance',true):rest?button(next||k,next?'Voir la prochaine séance →':'Voir le planning →',true):button(k,complete?'Consulter mon bilan →':'Préparer ma séance →',true)}</div>
    <button type="button" class="btn free-add" data-free-add="home">+ Ajouter une activité libre</button><div class="free-list" id="free-home"></div></article><article id="mph-morning" hidden aria-live="polite"></article><article class="morning"><div class="cap">Récupération du matin</div><h3 style="margin-top:5px">Variabilité cardiaque</h3><button class="link" id="rr-open" type="button">Mesurer ma VFC · 3 min</button></article><article class="race"><div class="line"><div><div class="cap">Objectif · 30 mai 2027</div><h3>Agora Race PRO</h3></div><strong>${tag}</strong></div>
    <div class="track"><div style="width:${Math.min(100,Math.max(0,(161-left)/161*100))}%"></div></div><span class="quiet">${phase}</span></article></div>
-   <div><article><div class="line"><h3>Ma semaine</h3><button class="link" data-go="${k}">Planning →</button></div>
-   <div class="weekline">${wk.map(x=>dayButton(x,true)).join('')}</div>
-   <div class="metrics">${metric(total,'Prévues')+metric(done,'Validées')+metric(km.toLocaleString('fr-FR',{maximumFractionDigits:1}),'Km courus')}</div></article>
-   <article><div class="line"><h3>Fatigue déclarée</h3><b>${last?safe(state.logs[last].fatigue)+'/10':'—'}</b></div>
+   <div>
+   <article id="home-fatigue"><div class="line"><h3>Fatigue déclarée</h3><b>${last?safe(state.logs[last].fatigue)+'/10':'—'}</b></div>
    <div class="quiet" style="margin-top:8px">${last?'Dernière saisie le '+fmt(date(last),{day:'numeric',month:'long',year:'numeric'}):'Aucune fatigue renseignée dans tes bilans.'}</div>
    <button class="link" data-stats>Voir ma progression →</button></article></div>`;
  }
@@ -2076,9 +2065,9 @@ body:has(#wk-dialog[open]){overflow:hidden}
  }
  function openWeek(k){cursor=first(k);render();if(!dlg.open)dlg.showModal()}
  function card(){
-  const anchor=document.querySelector('#dash .weekline')?.closest('article');if(!anchor)return;
+  const anchor=$('home-fatigue');if(!anchor)return;
   const now=today(),key=latest(now),m=summarize(key,now);
-  let b=id('open');if(!b){b=document.createElement('button');b.id='wk-open';anchor.after(b)}
+  let b=id('open');if(!b){b=document.createElement('button');b.id='wk-open';anchor.before(b)}
   b.innerHTML='<span><strong>'+(sunday(now)?'Mon bilan du dimanche':'Bilan de la semaine passée')+'</strong><small>'+range(key)+' · '+m.done+'/'+m.planned+' validées</small></span><b>→</b>';
   b.onclick=()=>openWeek(key);
  }
@@ -2154,19 +2143,18 @@ body:has(#wk-dialog[open]){overflow:hidden}
 #gc-panel h2{margin:5px 0}
 #gc-panel .gc-list>div{border-top:1px solid #354742;padding:14px 0;overflow-wrap:anywhere}
 #gc-panel .gc-flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
-#gc-panel small,#gc-card small{display:block;color:#b6c8c0;margin:6px 0;line-height:1.45}
+#gc-panel small{display:block;color:#b6c8c0;margin:6px 0;line-height:1.45}
 #gc-panel .gc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:7px;margin:12px 0}
 #gc-panel .gc-stats div{padding:10px;background:#0e1916;border-radius:12px}
 #gc-panel .gc-stats strong{color:#89deee;font-size:19px}
 #gc-panel .btn{font-size:14px}
-#gc-panel [hidden],#gc-card[hidden]{display:none!important}
+#gc-panel [hidden]{display:none!important}
 #gc-panel input[type=checkbox]{width:19px;height:19px;accent-color:var(--lime);flex:none}
 #gc-panel label{display:flex;align-items:flex-start;gap:10px;line-height:1.5;color:#dfece7;margin-top:12px}
 #gc-panel details{padding:10px 0}
 #gc-panel summary{cursor:pointer;font-weight:650}
 #gc-panel .gc-spark{display:block;width:100%;height:90px;background:#0c1814;border-radius:12px}
 #gc-panel #gc-msg{font-size:14px;line-height:1.45;color:#d8f6cd}
-#gc-card{display:block;text-align:left;width:100%;padding:14px 16px;border:1px solid #325049;color:#a6e6fa;background:#122420;border-radius:15px}
 </style>
 <script>
 (()=>{
@@ -2279,18 +2267,9 @@ body:has(#wk-dialog[open]){overflow:hidden}
    terrain:l.terrain||(isRun?(/treadmill/.test(a.kind)?'treadmill':'outdoor'):''),
    duration:reviewNumber(l.duration)?l.duration:String(Math.round(a.seconds/6)/10),distance:reviewNumber(l.distance)?l.distance:dist,updated:new Date().toISOString()};
  }
- function quick(){
-  const slot=document.querySelector('#dash .weekline')?.closest('article');if(!slot)return;
-  let btn=by('card');
-  if(!active()||!data){btn?.remove();return}
-  if(!btn){btn=document.createElement('button');btn.id='gc-card';slot.after(btn)}
-  const w=data.wellness;
-  btn.innerHTML='<strong>Garmin Connect →</strong><small>'+data.activities.length+' activité(s) sur 14 jours'+(w.sleep?' · Sommeil '+sleep(w.sleep):'')+(w.rest?' · Repos '+w.rest+' bpm':'')+'</small>';
-  btn.onclick=()=>{$('tab-profile').click();$('profile-settings').click();panel.scrollIntoView()};
- }
  const sleep=n=>Math.floor(n/3600)+' h '+String(Math.floor(n/60)%60).padStart(2,'0');
  function paint(){
-  by('content').hidden=!data||!active();quick();
+  by('content').hidden=!data||!active();
   if(by('content').hidden)return;
   const w=data.wellness;
   const days=data.days||data.metrics||[],m=days.find(x=>x.day===data.date)||{};
@@ -2376,7 +2355,6 @@ body:has(#wk-dialog[open]){overflow:hidden}
  }
  $('session-feedback').addEventListener('input',()=>dirty=true);
  $('save').addEventListener('click',()=>dirty=false);
- new MutationObserver(quick).observe($('dash'),{childList:true});
  new MutationObserver(reset).observe($('login-gate'),{attributes:true,attributeFilter:['class']});
  new MutationObserver(()=>{if(!$('page-settings').classList.contains('hide'))refresh()}).observe($('page-settings'),{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>refresh(),2000)});
