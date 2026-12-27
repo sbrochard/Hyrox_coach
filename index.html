@@ -223,6 +223,15 @@ function seed(){
  return p
 }
 const TEST_DATES=['2027-01-23','2027-03-20','2027-05-08'];
+function planStartKey(){
+ return /Reprise du plan le 28\/12\/2026/.test(state.plan['2026-12-29']?.note||'') || /Reprise du cycle de base le 28 décembre 2026/.test(state.plan['2026-12-26']?.note||'') ? '2026-12-28':'2026-12-21';
+}
+function planWeekCount(){return Math.ceil(Math.round((date('2027-05-30')-date(planStartKey()))/86400000)/7)}
+function planWeekNumber(k){return Math.floor(Math.round((date(k)-date(planStartKey()))/86400000)/7)+1}
+function scheduledTestDates(){
+ const dates=Object.keys(state.plan).filter(k=>/^TEST [123]\b/.test(state.plan[k]?.title||'')).sort();
+ return dates.length===3?dates:TEST_DATES;
+}
 let state;try{state=JSON.parse(localStorage.getItem(KEY))||{}}catch{state={}}state.logs ||= {};if(!state.plan){state.plan=seed()}else if(!state.planVersion||state.planVersion<2){const previous=legacySeed(),updated=seed();for(const [k,v] of Object.entries(updated)){if(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k]))state.plan[k]=v}state.planVersion=2;localStorage.setItem(KEY,JSON.stringify(state))}{const fresh=seed();for(const k of TEST_DATES){if(!state.plan[k]||!state.plan[k].title?.startsWith('TEST '))state.plan[k]=fresh[k]}if(state.planVersion<3){state.planVersion=3;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<4){const previous=priorSeed(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if(v.type==='Running'&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v;else if(v.type==='HYROX'&&state.plan[k]&&JSON.stringify(state.plan[k])===JSON.stringify(previous[k]))state.plan[k]=v}state.planVersion=4;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<5){const previous=previousSeedV4(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if((v.type==='Running'||v.type==='HYROX')&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v}state.planVersion=5;localStorage.setItem(KEY,JSON.stringify(state))}}{if(state.planVersion<6){const previous=previousSeedV5(),fresh=seed();for(const [k,v] of Object.entries(fresh)){if((v.type==='Running'||v.type==='HYROX')&&(!state.plan[k]||JSON.stringify(state.plan[k])===JSON.stringify(previous[k])))state.plan[k]=v}state.planVersion=6;localStorage.setItem(KEY,JSON.stringify(state))}}let selected=iso(new Date()),week=monday(date(selected));const $=id=>document.getElementById(id);function persist(){localStorage.setItem(KEY,JSON.stringify(state));if(typeof cloudQueueSync==='function')cloudQueueSync()}function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}var flexPlan;
 function planDates(){return flexPlan?flexPlan.dates():Object.keys(state.plan)}
 function flexHistory(k){
@@ -231,9 +240,9 @@ function flexHistory(k){
  return flexPlan?.changed(k)?{flexSession:session(k),flexOrigin:flexPlan.origin(k)}:{};
 }
 function session(k){return (flexPlan?flexPlan.resolve(k):state.plan[k])||{title:'Récupération / repos',type:'Récupération',note:'Repos, marche ou mobilité douce si tu en ressens le besoin.',ex:[]}}function renderCoachContext(){
- const s=session(selected),d=date(selected),start=date('2026-12-21'),end=date('2027-05-30');
+ const s=session(selected),d=date(selected),start=date(planStartKey()),end=date('2027-05-30');
  const inPlan=d>=start&&d<=end;
- const w=inPlan?Math.floor((d-start)/604800000)+1:null;
+ const w=inPlan?planWeekNumber(selected):null;
  const phase=w===null?'Préparation / historique':w<=5?'Base aérobie et technique':w<=10?'Construction force et seuil':w<=15?'Développement spécifique HYROX':w<=19?'Simulation et consolidation':'Affûtage course';
  const deload=w!==null&&w%4===0&&w<22;
  const type=String(s.type||'').toLowerCase(),name=String(s.title||'').toLowerCase();
@@ -242,7 +251,7 @@ function session(k){return (flexPlan?flexPlan.resolve(k):state.plan[k])||{title:
  else if(type.includes('hyrox')){stimulus=/test|simulation/.test(name)?'Évaluation de l’endurance spécifique et des transitions':'Force spécifique, résistance musculaire et technique des ateliers';objective='Maintenir la qualité des mouvements et des transitions sans épuisement inutile.'}
  else if(type.includes('body')){stimulus='Renforcement musculaire et équilibre du haut du corps';objective='Accumuler du travail musculaire propre, sans aller à l’échec.'}
  else if(type.includes('endurance')){stimulus='Endurance fondamentale';objective='Construire une base aérobie avec un effort maîtrisé.'}
- const html='<div class="coach-item"><span>📍 Position dans le plan</span><strong>'+(w?'Semaine '+w+' / 23':'Hors cycle principal')+'</strong><small>'+safe(phase)+(deload?' · Semaine allégée':'')+'</small></div><div class="coach-item"><span>⚡ Stimulus recherché</span><strong>'+safe(stimulus)+'</strong></div><div class="coach-item"><span>🎯 Objectif de la séance</span><strong>'+safe(objective)+'</strong><small>'+safe((s.ex||[]).slice(0,3).map(e=>e[0]+' : '+e[1]+' '+e[2]).join(' · '))+'</small></div>';
+ const html='<div class="coach-item"><span>📍 Position dans le plan</span><strong>'+(w?'Semaine '+w+' / '+planWeekCount():'Hors cycle principal')+'</strong><small>'+safe(phase)+(deload?' · Semaine allégée':'')+'</small></div><div class="coach-item"><span>⚡ Stimulus recherché</span><strong>'+safe(stimulus)+'</strong></div><div class="coach-item"><span>🎯 Objectif de la séance</span><strong>'+safe(objective)+'</strong><small>'+safe((s.ex||[]).slice(0,3).map(e=>e[0]+' : '+e[1]+' '+e[2]).join(' · '))+'</small></div>';
  $('coach-context').innerHTML=html;
 }
 const weeklyGoals=[
@@ -276,8 +285,8 @@ function mondayBrief(k){
  const keys=Array.from({length:7},(_,i)=>iso(add(d,i)));
  const match=keys.map(key=>String(state.plan[key]?.note||'').match(/^([^\n\r]+?) · Briefing de la semaine\r?\n([^\r\n]+)/m)).find(Boolean);
  // Local calendar weeks also work offline and across daylight saving changes.
- const index=Math.round((d-date('2026-12-21'))/604800000);
- const goal=match?.[2]||weeklyGoals[index];
+ const index=planWeekNumber(k)-1;
+ const goal=match?.[2]||weeklyGoals[index+(planWeekCount()===22&&index>=20?1:0)];
  if(!goal)return '';
  const phase=match?.[1]||(index>=20?'Affûtage':'Cycle '+(1+Math.floor(index/4))+' · '+['Base','Consolidation','Surcharge','Deload'][index%4]);
  const items=keys.map(key=>{
@@ -989,11 +998,11 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
   if(analysis)analysis.innerHTML='<p>'+recent.length+' séances terminées analysées. '+(avg===null?'Renseigne ta fatigue après chaque séance pour obtenir des recommandations.': 'Fatigue moyenne récente : <strong>'+avg.toFixed(1)+'/10</strong>. '+(avg>=8?'⚠️ Fatigue élevée : envisage une séance allégée et privilégie la récupération.':avg>=6?'Charge ressentie modérée à élevée : surveille la récupération.':'Fatigue renseignée plutôt modérée : poursuis progressivement si les sensations restent bonnes.'))+'</p><p class="small">Ces recommandations sont indicatives : le programme n’est jamais modifié automatiquement.</p>';
   const race=$x('race-dashboard');
   if(race){
-   const start=new Date('2026-12-21T12:00:00'),end=new Date('2027-05-30T12:00:00'),today=new Date();
-   const weeks=Math.max(0,Math.ceil((end-today)/604800000)),total=Math.max(1,Math.round((end-start)/604800000));
-   const done=Object.entries(state.logs).filter(([d,l])=>l?.complete&&d>='2026-12-21'&&d<='2027-05-30').length;
-   const planned=planDates().filter(d=>d>='2026-12-21'&&d<='2027-05-30'&&session(d).ex?.length).length;
-   race.innerHTML='<div class="statgrid"><div class="stat"><b>'+weeks+'</b><span>Semaines restantes</span></div><div class="stat"><b>'+done+'</b><span>Séances validées</span></div><div class="stat"><b>'+planned+'</b><span>Séances prévues</span></div></div><p class="small">Cycle de '+total+' semaines · Tests programmés : 23 janvier, 20 mars et 8 mai 2027. Suivi indicatif basé sur les bilans enregistrés.</p>';
+   const start=date(planStartKey()),end=date('2027-05-30'),today=new Date();
+   const weeks=Math.max(0,Math.ceil((end-today)/604800000)),total=planWeekCount();
+   const done=Object.entries(state.logs).filter(([d,l])=>l?.complete&&d>=planStartKey()&&d<='2027-05-30').length;
+   const planned=planDates().filter(d=>d>=planStartKey()&&d<='2027-05-30'&&session(d).ex?.length).length;
+   race.innerHTML='<div class="statgrid"><div class="stat"><b>'+weeks+'</b><span>Semaines restantes</span></div><div class="stat"><b>'+done+'</b><span>Séances validées</span></div><div class="stat"><b>'+planned+'</b><span>Séances prévues</span></div></div><p class="small">Cycle de '+total+' semaines · Tests programmés : '+scheduledTestDates().map(k=>safe(fmt(date(k),{day:'numeric',month:'long'}))).join(', ')+' 2027. Suivi indicatif basé sur les bilans enregistrés.</p>';
   }
  };
 })();
@@ -1315,9 +1324,9 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
   const k=today(),s=session(k),rest=!active(k),complete=!!state.logs[k]?.complete;
   const keys=planDates().sort(),next=keys.find(x=>x>k&&active(x));
   const last=Object.keys(state.logs).sort().reverse().find(x=>x<=k&&Number(state.logs[x]?.fatigue)>=1&&Number(state.logs[x]?.fatigue)<=10);
-  const diff=(a,b)=>Math.round((date(a)-date(b))/86400000),left=diff('2027-05-30',k),num=Math.floor(diff(k,'2026-12-21')/7)+1;
+  const diff=(a,b)=>Math.round((date(a)-date(b))/86400000),left=diff('2027-05-30',k),num=planWeekNumber(k);
   const tag=left<0?'Course passée':left===0?'Jour J':'J−'+left;
-  const phase=num<1?'Début du plan le 21 décembre 2026':left<0?'Cycle terminé':'Semaine '+num+' sur 23';
+  const phase=num<1?'Début du plan le '+fmt(date(planStartKey()),{day:'numeric',month:'long',year:'numeric'}):left<0?'Cycle terminé':'Semaine '+num+' sur '+planWeekCount();
   const button=(key,label,primary=false)=>'<button class="btn'+(primary?' primary':'')+'" data-go="'+key+'">'+label+'</button>';
   const list=(s.ex||[]).slice(0,3).map(e=>'<div>'+safe(e[0])+'<small>'+safe(e[1])+'</small></div>').join('');
   $('dash').innerHTML=`<div>${mondayBrief(k)}<article class="feature">
@@ -1326,7 +1335,7 @@ main.mph{--panel:#151e1b;--line:#2a3731;--muted:#aabbb3;--lime:#c0fa53;max-width
    ${rest&&next?'<div class="next-up"><span class="cap">Prochaine séance · '+short(next)+'</span><strong>'+safe(session(next).title)+'</strong></div>':!rest?'<div class="blocks">'+list+'</div>':''}
    <div class="actions">${hrTracking?button(hrTrackedDate,'Reprendre la séance',true):rest?button(next||k,next?'Voir la prochaine séance →':'Voir le planning →',true):button(k,complete?'Consulter mon bilan →':'Préparer ma séance →',true)}</div>
    <button type="button" class="btn free-add" data-free-add="home">+ Ajouter une activité libre</button><div class="free-list" id="free-home"></div></article><article id="mph-morning" hidden aria-live="polite"></article><article class="morning"><div class="cap">Récupération du matin</div><h3 style="margin-top:5px">Variabilité cardiaque</h3><button class="link" id="rr-open" type="button">Mesurer ma VFC · 3 min</button></article><article class="race"><div class="line"><div><div class="cap">Objectif · 30 mai 2027</div><h3>Agora Race PRO</h3></div><strong>${tag}</strong></div>
-   <div class="track"><div style="width:${Math.min(100,Math.max(0,(161-left)/161*100))}%"></div></div><span class="quiet">${phase}</span></article></div>
+   <div class="track"><div style="width:${Math.min(100,Math.max(0,(diff('2027-05-30',planStartKey())-left)/diff('2027-05-30',planStartKey())*100))}%"></div></div><span class="quiet">${phase}</span></article></div>
    <div>
    <article id="home-fatigue"><div class="line"><h3>Fatigue déclarée</h3><b>${last?safe(state.logs[last].fatigue)+'/10':'—'}</b></div>
    <div class="quiet" style="margin-top:8px">${last?'Dernière saisie le '+fmt(date(last),{day:'numeric',month:'long',year:'numeric'}):'Aucune fatigue renseignée dans tes bilans.'}</div>
@@ -1703,7 +1712,7 @@ body:has(#workout-screen:not(.hide)){overflow:hidden}
    (ts.length?'<p>'+div+' · '+items.map((r,i)=>day(r.date)+' · '+clock(ts[i])).join(' / ')+'</p>':'');
  }
  function tests(){
-  $p('tests').innerHTML=TEST_DATES.map((original,i)=>{
+  $p('tests').innerHTML=scheduledTestDates().map((original,i)=>{
    const d=flexPlan?.moved(original)||original;
    const s=session(d),l=state.logs[d],steps=(l?.completedBlocks||[]).filter(x=>x.elapsedSeconds>0);
    return '<details><summary>'+day(d)+' · '+(l?.complete?'Validé':l?'Brouillon':d<iso(new Date())?'Non renseigné':'Prévu')+'</summary><p>'+safe(s.title)+'</p>'+
